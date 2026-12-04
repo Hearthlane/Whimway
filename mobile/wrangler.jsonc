@@ -19,7 +19,12 @@
     // The Whimway API on Supabase Edge Functions.
     "WHIMWAY_API_ORIGIN": "https://studvwvuoqdsevlhwofw.supabase.co/functions/v1",
     // The app address the API expects (its APP_ORIGIN); requests are checked here first.
-    "WHIMWAY_APP_ORIGIN": "https://whimway.pages.dev"
+    "WHIMWAY_APP_ORIGIN": "https://whimway.pages.dev",
+    // Public values for the daily keep-alive (the publishable key is designed to be public).
+    "SUPABASE_URL": "https://studvwvuoqdsevlhwofw.supabase.co",
+    "SUPABASE_PUBLISHABLE_KEY": "sb_publishable_7iDjquzMnUJ6K4x6YGs8YQ_S4MFgTwP"
   },
+  // Once a day at 09:17 UTC: keep the free Supabase project from pausing.
+  "triggers": { "crons": ["17 9 * * *"] },
   "observability": { "enabled": true }
 }
