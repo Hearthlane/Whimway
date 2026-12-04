@@ -342,7 +342,8 @@ async function handleGET(request: Request, ctx: Context) {
       });
     }
     if (path === "admin/metrics") {
-      // Founder dashboard data. Needs ADMIN_KEY; open only in non-production demo mode.      await rateLimit(request, "write");
+      // Founder dashboard data. Needs ADMIN_KEY; open only in non-production demo mode.
+      await rateLimit(request, "write");
       requireAdmin(request);
       const store = signalStore();
       const [tallies, pollTallies] = await Promise.all([
@@ -543,7 +544,7 @@ async function handlePOST(request: Request, ctx: Context) {
       const options = await planner(data.request, data.demo)
         .withCrowd(await crowdSignals())
         .alternatives(data.request, data.feedback, data.avoid);
-      // A set of options counts as one plan against the monthly allowance, and only the first set.      // A first set counts as one plan; asking for different options (avoid set) does not.
+      // A first set of options counts as one plan; asking for different options (avoid set) does not.
       if (!data.avoid.length)
         await countPlanMade(installOf(request), user?.id).catch(
           () => undefined,
