@@ -694,7 +694,7 @@ function Places({
     );
   if (!places)
     return (
-      <View style={{ gap: space.md }} accessibilityLabel="Finding places">
+      <View style={{ gap: space.md }} role="progressbar" aria-busy accessibilityLabel="Finding places">
         {[0, 1, 2].map((i) => (
           <Animated.View key={i} entering={FadeIn.delay(i * 90).duration(300)} style={s.skeleton} />
         ))}

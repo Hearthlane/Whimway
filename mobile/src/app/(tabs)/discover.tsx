@@ -241,7 +241,7 @@ export default function Discover() {
             <Button kind="soft" label="Try again" icon="refresh-cw" onPress={() => setAttempt((n) => n + 1)} />
           </View>
         ) : !sorted ? (
-          <View style={{ gap: space.md }} accessibilityLabel="Finding places">
+          <View style={{ gap: space.md }} role="progressbar" aria-busy accessibilityLabel="Finding places">
             {[0, 1, 2, 3].map((i) => (
               <Animated.View key={i} entering={FadeIn.delay(i * 80).duration(300)} style={s.skeleton} />
             ))}

@@ -205,7 +205,7 @@ export function StopCard({
         </View>
 
         {nextLeg ? (
-          <View style={s.leg} accessibilityLabel={`Then ${nextLeg.minutes} minutes ${verb}`}>
+          <View style={s.leg} role="group" accessibilityLabel={`Then ${nextLeg.minutes} minutes ${verb}`}>
             <Icon name={mode === "WALK" ? "navigation" : mode === "TRANSIT" ? "git-commit" : "truck"} size={13} tint={color.muted} />
             <T v="small" tone={color.muted}>
               {nextLeg.minutes} min {verb}

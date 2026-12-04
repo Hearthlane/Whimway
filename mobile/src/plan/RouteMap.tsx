@@ -25,7 +25,7 @@ export function RouteMap({ plan, selected, onSelect }: { plan: Itinerary; select
   }, [model]);
   const first = model.stops[0]?.point ?? plan.request.area.center;
   return (
-    <View style={s.wrap} accessibilityLabel={`Map of ${model.stops.length} stops`}>
+    <View style={s.wrap} role="group" accessibilityLabel={`Map of ${model.stops.length} stops`}>
       <MapView
         ref={ref}
         style={StyleSheet.absoluteFill}

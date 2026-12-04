@@ -106,7 +106,7 @@ export function TodayCard({ plans }: { plans: Record<string, PlanEntry> }) {
         {t.sub}
       </T>
       {live && t.total ? (
-        <View style={s.progress} accessibilityLabel={`${t.done} of ${t.total} stops done`}>
+        <View style={s.progress} role="progressbar" accessibilityValue={{ min: 0, max: t.total, now: t.done }} accessibilityLabel={`${t.done} of ${t.total} stops done`}>
           {Array.from({ length: t.total }, (_, i) => (
             <View key={i} style={[s.seg, i < t.done ? s.segDone : i === t.done && t.label === "Happening now" ? s.segNow : null]} />
           ))}

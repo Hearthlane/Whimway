@@ -36,7 +36,7 @@ function MiniDemo() {
     { time: "9:45", name: "Something sweet", place: { category: "dessert", types: ["ice_cream_shop"] } },
   ];
   return (
-    <View style={s.demo} accessibilityLabel="Example: a sentence becomes a three-stop plan" accessible>
+    <View style={s.demo} role="img" accessibilityLabel="Example: a sentence becomes a three-stop plan" accessible>
       <Animated.View entering={FadeInDown.delay(250).duration(motion.slow)} style={s.bubble}>
         <T v="body" tone={color.paper}>
           “Saturday with the kids, $100, not too far”

@@ -88,7 +88,7 @@ export function Timetable({ plan, selected, onSelect }: { plan: Itinerary; selec
               </Press>
             </View>
             {next ? (
-              <View style={s.row} accessibilityLabel={`${next.travel} minutes ${verb}`}>
+              <View style={s.row} role="group" accessibilityLabel={`${next.travel} minutes ${verb}`}>
                 <View style={s.times} />
                 <View style={s.leg}>
                   <Icon name={modeCopy[plan.request.mode].icon} size={13} tint={color.muted} />
