@@ -279,7 +279,7 @@ export function Sheet({ open, onClose, title, children, footer }: { open: boolea
             </T>
             <IconButton icon="x" label="Close" onPress={onClose} />
           </View>
-          <ScrollView keyboardShouldPersistTaps="handled" style={{ maxHeight: 520 }} contentContainerStyle={{ paddingBottom: space.md }}>
+          <ScrollView keyboardShouldPersistTaps="handled" style={{ maxHeight: 520, flexShrink: 1 }} contentContainerStyle={{ paddingBottom: space.md }}>
             {children}
           </ScrollView>
           {footer}
@@ -378,6 +378,8 @@ export const styles = StyleSheet.create({
     paddingTop: space.sm,
     width: "100%",
     maxWidth: 430,
+    // Never taller than the screen: on a small phone the list scrolls and the header stays.
+    maxHeight: "94%",
     alignSelf: "center",
   },
   grabber: { width: 40, height: 5, borderRadius: 3, backgroundColor: color.line, alignSelf: "center", marginBottom: space.sm },
