@@ -388,7 +388,7 @@ export default function PlanScreen() {
             <View style={s.statRule} />
             <Stat
               value={plan.cost.high === 0 ? "Free" : perPerson}
-              label={plan.cost.high === 0 ? "nothing to pay" : plan.request.budgetBasis === "total" ? `each, about ${money(plan.cost.high * people)} for ${people}` : "each"}
+              label={plan.cost.high === 0 ? "nothing to pay" : plan.request.budgetBasis === "total" ? `each, about ${money(plan.cost.high * people, plan.cost.currency)} for ${people}` : "each"}
             />
             <View style={s.statRule} />
             <Stat value={`${plan.stops.length} ${plan.stops.length === 1 ? "stop" : "stops"}`} label={`${(plan.totalMeters / 1000).toFixed(1)} km ${modeCopy[plan.request.mode].label.toLowerCase()}`} />
@@ -408,7 +408,7 @@ export default function PlanScreen() {
 
           {plan.cost.unknown || plan.cost.high > plan.request.budget ? (
             <Notice icon="credit-card">
-              {plan.cost.high > plan.request.budget ? `Top of the range is above your ${money(plan.request.budget)}/person budget. Try “make it cheaper”. ` : ""}
+              {plan.cost.high > plan.request.budget ? `Top of the range is above your ${money(plan.request.budget, plan.cost.currency)}/person budget. Try “make it cheaper”. ` : ""}
               {plan.cost.unknown ? `${plan.cost.unknown} stop${plan.cost.unknown > 1 ? "s have" : " has"} no published price.` : ""}
             </Notice>
           ) : null}

@@ -271,7 +271,7 @@ export default function Discover() {
                     <View style={s.facts}>
                       <T v="smallStrong" numberOfLines={1}>{km(p.meters)}</T>
                       <View style={s.dot} />
-                      <T v="smallStrong" numberOfLines={1}>{p.price.high == null ? "Price varies" : p.price.high === 0 ? "Free" : `${money(p.price.low ?? 0)}–${money(p.price.high)}`}</T>
+                      <T v="smallStrong" numberOfLines={1}>{p.price.high == null ? "Price varies" : p.price.high === 0 ? "Free" : `${money(p.price.low ?? 0, p.price.currency)}–${money(p.price.high, p.price.currency)}`}</T>
                       {p.rating ? (
                         <>
                           <View style={s.dot} />
@@ -309,7 +309,7 @@ export default function Discover() {
                 </T>
               ) : null}
               <T v="small" tone={color.muted}>
-                {[open.rating ? `★ ${open.rating.toFixed(1)}${open.reviews ? ` from ${open.reviews.toLocaleString()} reviews` : ""}` : "", open.price.high == null ? "Price varies" : open.price.high === 0 ? "Free" : `${money(open.price.low ?? 0)}–${money(open.price.high)} per person`].filter(Boolean).join(" · ")}
+                {[open.rating ? `★ ${open.rating.toFixed(1)}${open.reviews ? ` from ${open.reviews.toLocaleString()} reviews` : ""}` : "", open.price.high == null ? "Price varies" : open.price.high === 0 ? "Free" : `${money(open.price.low ?? 0, open.price.currency)}–${money(open.price.high, open.price.currency)} per person`].filter(Boolean).join(" · ")}
               </T>
               {open.hours.find((h) => h.startsWith(DateTime.fromISO(request.date).toFormat("cccc"))) ? (
                 <T v="small" tone={color.muted}>
