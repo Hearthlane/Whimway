@@ -609,7 +609,7 @@ function Tiles({ groups, value, onPick, prefix, usualLabel = "Your usual" }: { g
             <Press testID={`${prefix}-${g.key}`} accessibilityRole="button" accessibilityState={{ selected: on }} accessibilityLabel={`${g.label}. ${g.hint}`} scaleTo={0.96} onPress={() => onPick(g.key)} style={[s.tile, on && s.tileOn]}>
               <View>
                 {guidePhotos[g.key] ? (
-                  <Image source={guidePhotos[g.key]} style={s.tilePhoto} contentFit="cover" transition={200} accessibilityIgnoresInvertColors alt="" accessible={false} />
+                  <Image source={guidePhotos[g.key]} style={s.tilePhoto} contentFit="cover" transition={200} accessibilityIgnoresInvertColors alt="" accessibilityLabel="" accessible={false} />
                 ) : (
                   <View style={[s.tilePhoto, s.tilePlain]}>
                     <T v="title" tone={color.inkSoft} numberOfLines={1}>

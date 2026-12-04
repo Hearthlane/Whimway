@@ -15,7 +15,7 @@ const photosOf = (e: PlanEntry) => (e.meta.brief?.length ? e.meta.brief.map((b) 
 function Pic({ src, kind, style }: { src?: number; kind: string; style: object }) {
   return src ? (
     <View style={style} aria-hidden importantForAccessibility="no-hide-descendants">
-      <Image source={src} style={StyleSheet.absoluteFill} contentFit="cover" accessibilityIgnoresInvertColors alt="" accessible={false} />
+      <Image source={src} style={StyleSheet.absoluteFill} contentFit="cover" accessibilityIgnoresInvertColors alt="" accessibilityLabel="" accessible={false} />
     </View>
   ) : (
     <View style={[style, { overflow: "hidden" }]}>

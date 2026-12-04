@@ -23,6 +23,8 @@ export function PlaceImage({ place, style }: { place: Pick<CandidatePlace, "phot
         transition={200}
         accessibilityIgnoresInvertColors
         alt=""
+        // expo-image on the web reads only accessibilityLabel for the main image's alt text.
+        accessibilityLabel=""
         accessible={false}
       />
     );

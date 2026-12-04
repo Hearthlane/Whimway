@@ -119,7 +119,7 @@ export function StopCard({
           >
             {photo ? (
               <View>
-                <Image source={{ uri: `${API_URL}/api/photo?name=${encodeURIComponent(photo.name)}` }} style={s.photo} contentFit="cover" transition={250} accessibilityIgnoresInvertColors />
+                <Image source={{ uri: `${API_URL}/api/photo?name=${encodeURIComponent(photo.name)}` }} style={s.photo} contentFit="cover" transition={250} accessibilityIgnoresInvertColors alt="" accessibilityLabel="" accessible={false} />
                 {photo.authors[0] ? (
                   <View style={s.credit}>
                     <T v="small" tone={color.paper} style={{ fontSize: 13 }}>

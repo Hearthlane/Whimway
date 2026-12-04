@@ -73,6 +73,9 @@ function TileMap({ plan, selected, onSelect, onError }: { plan: Itinerary; selec
           onError={onError}
           style={{ position: "absolute", left: t.px, top: t.py, width: TILE, height: TILE }}
           accessibilityIgnoresInvertColors
+          alt=""
+          accessibilityLabel=""
+          accessible={false}
         />
       ))}
       <Svg width={width} height={H} style={StyleSheet.absoluteFill}>
@@ -132,7 +135,7 @@ function GoogleMapImage({ plan, onSelect, onError }: { plan: Itinerary; onSelect
   }, [plan]);
   return (
     <View style={s.wrap} accessibilityLabel={`Map of ${model.stops.length} stops`}>
-      <Image source={{ uri: src }} onError={onError} style={StyleSheet.absoluteFill} contentFit="cover" transition={200} accessibilityIgnoresInvertColors />
+      <Image source={{ uri: src }} onError={onError} style={StyleSheet.absoluteFill} contentFit="cover" transition={200} accessibilityIgnoresInvertColors alt="" accessibilityLabel="" accessible={false} />
       <View style={s.legend}>
         {model.stops.map((st) => (
           <Pressable key={st.id} onPress={() => onSelect(st.id)} accessibilityRole="button" accessibilityLabel={`Stop ${st.n}: ${st.name}`} style={s.legendItem}>
