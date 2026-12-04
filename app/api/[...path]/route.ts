@@ -189,6 +189,16 @@ async function handleGET(request: Request, ctx: Context) {
         },
       });
     }
+    if (path === "photo") {
+      // Photos have their own allowance, like map tiles: a screen shows a dozen at once.
+      await rateLimit(request, "photo");
+      return NextResponse.redirect(
+        await photoUrl(
+          z.string().max(1500).parse(url.searchParams.get("name")),
+        ),
+        { headers: { "Cache-Control": "no-store" } },
+      );
+    }
     await rateLimit(request, "read", (await currentUser())?.id);
     if (path === "sponsored") {
       // At most one clearly labelled placement for a surface; none when no campaign fits.
@@ -281,13 +291,6 @@ async function handleGET(request: Request, ctx: Context) {
         },
       });
     }
-    if (path === "photo")
-      return NextResponse.redirect(
-        await photoUrl(
-          z.string().max(1500).parse(url.searchParams.get("name")),
-        ),
-        { headers: { "Cache-Control": "no-store" } },
-      );
     if (path === "plans") {
       const { db } = await requireUser();
       const { data, error } = await db
