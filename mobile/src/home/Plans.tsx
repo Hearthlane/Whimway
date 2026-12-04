@@ -1,5 +1,5 @@
 import { Image } from "expo-image";
-import { router } from "expo-router";
+import { router } from "@/lib/nav";
 import { startOf, today, whenLabel } from "@shared/today";
 import { Linking, ScrollView, StyleSheet, View } from "react-native";
 import Animated, { FadeInDown } from "react-native-reanimated";

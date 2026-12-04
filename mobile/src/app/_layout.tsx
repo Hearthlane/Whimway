@@ -1,7 +1,8 @@
 import { BricolageGrotesque_600SemiBold, BricolageGrotesque_700Bold } from "@expo-google-fonts/bricolage-grotesque";
 import { InstrumentSans_400Regular, InstrumentSans_500Medium, InstrumentSans_600SemiBold } from "@expo-google-fonts/instrument-sans";
 import { useFonts } from "expo-font";
-import { router, Stack, type ErrorBoundaryProps } from "expo-router";
+import { Stack, type ErrorBoundaryProps } from "expo-router";
+import { router } from "@/lib/nav";
 import { Platform, StyleSheet, View } from "react-native";
 import { api } from "@/lib/api";
 import { Button, Icon, T , Spark } from "@/ui/kit";

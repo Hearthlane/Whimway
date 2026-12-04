@@ -1,7 +1,8 @@
 import { LinearGradient } from "expo-linear-gradient";
 import { saveFile } from "@/lib/files";
 import { planToIcs } from "@/plan/calendar";
-import { router, useLocalSearchParams } from "expo-router";
+import { useLocalSearchParams } from "expo-router";
+import { router } from "@/lib/nav";
 import { DateTime } from "luxon";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Linking, Platform, Pressable, ScrollView, Share, StyleSheet, TextInput, View } from "react-native";

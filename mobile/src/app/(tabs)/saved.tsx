@@ -1,4 +1,5 @@
-import { router, useLocalSearchParams } from "expo-router";
+import { useLocalSearchParams } from "expo-router";
+import { router } from "@/lib/nav";
 import { planAround } from "@/home/actions";
 import { DateTime } from "luxon";
 import { useState } from "react";
