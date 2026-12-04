@@ -10,5 +10,11 @@ const push: typeof expoRouter.push = (...args) => {
   expoRouter.push(...args);
 };
 
-/** expo-router's router, with pushes guarded against double taps. */
-export const router: typeof expoRouter = { ...expoRouter, push };
+/**
+ * expo-router's router, with pushes guarded against double taps. A proxy, not a copy:
+ * expo-router fills its router in after the first render, so every other method must be
+ * read from it at call time.
+ */
+export const router = new Proxy(expoRouter, {
+  get: (target, key, receiver) => (key === "push" ? push : Reflect.get(target, key, receiver)),
+});
