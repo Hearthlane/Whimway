@@ -2,6 +2,7 @@ import { DateTime } from "luxon";
 import { describe, expect, it } from "vitest";
 import { buildRequest, describe as chips, interpret } from "@/lib/intent";
 import { emptyProfile } from "@/lib/profile";
+import { demoSelect, gtaCatalog } from "@/lib/providers/gta-demo";
 
 // A Sunday at 3 pm in Toronto, so "Saturday" and "next sunday" are in the future.
 const now = DateTime.fromISO("2026-11-22T15:00", { zone: "America/Toronto" });
@@ -63,5 +64,32 @@ describe("what people say they need is applied, not just read", () => {
 
   it("'quiet' reads as a calm mood", () => {
     expect(plan("somewhere quiet saturday").vibes).toContain("chill");
+  });
+});
+
+describe("a usual mood fits the outing it is used for", () => {
+  const romantic = { ...emptyProfile(), vibes: ["romantic", "cozy"] as const };
+  it("a 'romantic' taste is not applied to a family or friends outing", () => {
+    expect(plan("Saturday afternoon with the kids", { ...romantic, vibes: [...romantic.vibes] }).vibes).toEqual(["cozy"]);
+    expect(plan("drinks with 3 friends tonight", { ...romantic, vibes: [...romantic.vibes] }).vibes).toEqual(["cozy"]);
+  });
+  it("it still applies to a date, and a mood the person typed always wins", () => {
+    expect(plan("Saturday with my girlfriend", { ...romantic, vibes: [...romantic.vibes] }).vibes).toEqual(["romantic", "cozy"]);
+    expect(plan("a romantic picnic with the kids", { ...romantic, vibes: [...romantic.vibes] }).vibes).toContain("romantic");
+  });
+});
+
+describe("built-in plan titles fit the outing", () => {
+  const romanticTitles = ["Skyline & Slow Dinners", "Just the Two of Us", "Candlelight Detour"];
+  it("a family afternoon never gets a date title or a dinner title", () => {
+    const r = { ...plan("Saturday afternoon with the kids"), vibes: ["romantic" as const] };
+    expect(r.companions).toBe("family");
+    const { title } = demoSelect(r, gtaCatalog, []);
+    expect(romanticTitles).not.toContain(title);
+    expect(title).not.toMatch(/night|dinner|candlelight/i);
+  });
+  it("a date keeps its romantic title", () => {
+    const r = { ...plan("date night with my girlfriend saturday at 7pm"), vibes: ["romantic" as const] };
+    expect(romanticTitles).toContain(demoSelect(r, gtaCatalog, []).title);
   });
 });

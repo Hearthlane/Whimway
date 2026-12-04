@@ -572,7 +572,11 @@ export function buildRequest(
     interests: interests.length
       ? [...new Set(interests)].slice(0, 10)
       : (["Surprise me"] as Interest[]),
-    vibes: (draft.vibes.length ? draft.vibes : profile.vibes).slice(0, 4),
+    // A usual "romantic" mood belongs to dates; it isn't carried into a family or friends outing.
+    vibes: (draft.vibes.length
+      ? draft.vibes
+      : profile.vibes.filter((v) => v !== "romantic" || companions === "partner")
+    ).slice(0, 4),
     companions,
     date,
     startTime,

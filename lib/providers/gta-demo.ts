@@ -1232,13 +1232,18 @@ export function demoSelect(
           ? 2
           : 0;
   const fresh = chosen.sort((a, b) => rank(a) - rank(b));
-  const vibe = req.vibes[0] ?? "chill";
+  // "Romantic" titles ("Just the Two of Us") only suit a date.
+  const vibe =
+    req.vibes.find((v) => v !== "romantic" || (req.companions ?? "partner") === "partner") ?? "chill";
   const evening17 = Number(req.startTime.slice(0, 2)) >= 17;
   const pool0 = titles[vibe] ?? titles.chill;
-  // A daytime plan isn't a "night".
-  const options = evening17 ? pool0 : pool0.filter((t) => !/night/i.test(t)).length ? pool0.filter((t) => !/night/i.test(t)) : titles.chill;
+  // A daytime plan isn't a "night" (or a dinner, or candlelight).
+  const daytime = pool0.filter((t) => !/night|dinner|candlelight/i.test(t));
+  const options = evening17 ? pool0 : daytime.length ? daytime : titles.chill;
+  // Different stops get different titles, so a set of options doesn't all share one name.
+  const seed = fresh.reduce((n, p) => n + p.id.charCodeAt(p.id.length - 1), 0);
   const title =
-    options[(req.date.charCodeAt(9) + req.participants) % options.length];
+    options[(req.date.charCodeAt(9) + req.participants + seed) % options.length];
   const who = {
     partner: "the two of you",
     friends: "your crew",
