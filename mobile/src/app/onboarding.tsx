@@ -270,7 +270,7 @@ export default function Onboarding() {
         )}
       </View>
 
-      <ScrollView style={{ flex: 1 }} contentContainerStyle={s.body} keyboardShouldPersistTaps="handled">
+      <ScrollView style={{ flex: 1 }} contentContainerStyle={s.body} keyboardShouldPersistTaps="handled" focusable accessibilityLabel="Setup">
         {signingIn ? (
           <Animated.View key="signin" entering={FadeIn.duration(motion.enter)} style={{ gap: space.lg }}>
             <T v="title" accessibilityRole="header">
