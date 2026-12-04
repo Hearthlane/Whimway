@@ -598,13 +598,15 @@ export class Planner {
         areaSource: "user",
         revision: (previous?.revision ?? -1) + 1,
       };
-      try {
-        const scheduled = await schedule(spec, candidates, this.routes, attempt === 1);
+      // The summary must only name places that are in the plan: if it mentions any other
+      // candidate, or a chosen stop couldn't be kept (or was dropped as a second meal),
+      // describe what's actually there.
+      const chosen = selection.stops.length;
+      const described = (scheduled: Itinerary) => {
+        // Picks held their place while the plan was built; now they're ordinary stops.
         const plan = previous
           ? scheduled
           : { ...scheduled, stops: scheduled.stops.map((st) => ({ ...st, locked: false })) };
-        // The summary must only name places that are in the plan: if it mentions any other
-        // candidate (a stop that couldn't be kept), describe what's actually there.
         const inPlan = new Set(plan.stops.map((st) => st.placeId));
         const stray = candidates.some(
           (c) =>
@@ -612,9 +614,12 @@ export class Planner {
             c.name.replace(/ \(.*\)$/, "").length > 3 &&
             plan.summary.includes(c.name.replace(/ \(.*\)$/, "").replace(/\.$/, "")),
         );
-        return stray || plan.stops.length < spec.stops.length
+        return stray || plan.stops.length < chosen
           ? { ...plan, summary: shapeSummary(plan.stops, plan.request) }
           : plan;
+      };
+      try {
+        return described(await schedule(spec, candidates, this.routes, attempt === 1));
       } catch (e) {
         // A favourite the plan is built around must be visited while it is open: move it to
         // the start of the outing before giving up.
@@ -637,18 +642,20 @@ export class Planner {
           for (const extra of [0, 90, 180])
             for (const stops of orders) {
               try {
-                return await schedule(
-                  {
-                    ...spec,
-                    stops,
-                    request: {
-                      ...spec.request,
-                      duration: Math.min(720, spec.request.duration + extra),
+                return described(
+                  await schedule(
+                    {
+                      ...spec,
+                      stops,
+                      request: {
+                        ...spec.request,
+                        duration: Math.min(720, spec.request.duration + extra),
+                      },
                     },
-                  },
-                  candidates,
-                  this.routes,
-                  true,
+                    candidates,
+                    this.routes,
+                    true,
+                  ),
                 );
               } catch {}
             }
@@ -896,7 +903,10 @@ export class Planner {
     group: GuideGroup,
     limit = 8,
     openFor = 180,
+    /** When the place is needed (HH:mm), if not at the start: a meal later in the day. */
+    from = request.startTime,
   ) {
+    const at: PlanRequest = { ...request, startTime: from };
     const open: PlanRequest = {
       ...request,
       hardBudget: false,
@@ -940,7 +950,7 @@ export class Planner {
           // Far-away places also need to stay open through the journey to reach them.
           openThroughout(
             p,
-            request,
+            at,
             openFor +
               Math.min(180, distance(p.point, request.area.center) / 250),
           ),

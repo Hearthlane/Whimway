@@ -213,6 +213,20 @@ export function customGroup(input: string): GuideGroup {
 const text = (p: Pick<CandidatePlace, "category" | "types">) =>
   `${p.category} ${p.types.join(" ")}`.toLowerCase();
 
+/**
+ * When a proper meal in this outing would be eaten (HH:mm): lunch at 12:00 or dinner at
+ * 18:30 when the outing starts well before one and runs through it, else its start.
+ * A 10am-to-8pm day lists restaurants open at lunch, not ones open at 10am.
+ */
+export function mealTime(startTime: string, duration: number) {
+  const [h, m] = startTime.split(":").map(Number);
+  const start = h * 60 + m;
+  for (const meal of [12 * 60, 18 * 60 + 30])
+    if (start <= meal - 60 && start + duration >= meal + 90)
+      return `${String(Math.floor(meal / 60)).padStart(2, "0")}:${String(meal % 60).padStart(2, "0")}`;
+  return startTime;
+}
+
 export function groupByKey(key: string) {
   return [...cuisines, ...activities].find((g) => g.key === key);
 }

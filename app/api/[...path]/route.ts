@@ -39,7 +39,7 @@ import { providerStats } from "@/lib/server/provider-context";
 import { eventNames } from "@/lib/analytics";
 import { summarize } from "@/lib/metrics";
 import { FREE } from "@/lib/plus";
-import { cuisines, customGroup, groupByKey } from "@/lib/guide";
+import { cuisines, customGroup, groupByKey, mealTime } from "@/lib/guide";
 import {
   AdEvent,
   NewCampaign,
@@ -811,6 +811,10 @@ async function handlePOST(request: Request, ctx: Context) {
             group,
             data.limit,
             data.openFor ?? (cuisines.includes(group) || group.key === "sweet" ? 90 : 120),
+            // A meal on a long outing happens at lunch or dinner, not necessarily at the start.
+            cuisines.includes(group) && !["brunch", "sweet"].includes(group.key)
+              ? mealTime(data.request.startTime, data.request.duration)
+              : undefined,
           ),
       );
     }

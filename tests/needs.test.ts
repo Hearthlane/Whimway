@@ -108,3 +108,14 @@ describe("who is coming", () => {
     expect(plan("3 friends and their kids at the park").companions).toBe("friends");
   });
 });
+
+describe("guide meal lists look at the mealtime of a long outing", () => {
+  it("an all-day outing eats at lunch; an evening eats at its start", async () => {
+    const { mealTime } = await import("@/lib/guide");
+    expect(mealTime("10:00", 600)).toBe("12:00");
+    expect(mealTime("15:00", 300)).toBe("18:30");
+    expect(mealTime("18:30", 210)).toBe("18:30");
+    expect(mealTime("11:30", 240)).toBe("11:30");
+    expect(mealTime("09:00", 120)).toBe("09:00");
+  });
+});
