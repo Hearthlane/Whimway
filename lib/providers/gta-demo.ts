@@ -1321,7 +1321,12 @@ export function demoSelect(
           !used.has(p.id) &&
           (cost(p) <= cost(place) || others + cost(p) <= req.budget * 1.1) &&
           open(p, cursor, minutes(p)) &&
-          !(isMeal(p) && hasMeal),
+          !(isMeal(p) && hasMeal) &&
+          // A replacement is no more of the same: not a second escape room next to the first.
+          !ordered.some((o, j) => {
+            const other = byId.get(o.placeId)!;
+            return j !== i && (other.category === p.category || sameActivity(other, p));
+          }),
       );
       if (alt) {
         used.add(alt.id);
