@@ -386,7 +386,7 @@ function Editors({ field, close, request, o, setO, totalBudget, now }: { field: 
             onLocated={(near) => setO({ ...o, near, areaKey: undefined })}
           />
           {areas.map((a) => (
-            <Pressable key={a.key} accessibilityRole="radio" accessibilityState={{ checked: request.location.name === a.name }} onPress={() => setO({ ...o, areaKey: a.key, near: undefined })} style={[s.areaRow, request.location.name === a.name && { borderColor: color.ink, backgroundColor: color.paper }]}>
+            <Pressable key={a.key} accessibilityRole="radio" accessibilityState={{ checked: request.location.name === a.name }} aria-checked={request.location.name === a.name} onPress={() => setO({ ...o, areaKey: a.key, near: undefined })} style={[s.areaRow, request.location.name === a.name && { borderColor: color.ink, backgroundColor: color.paper }]}>
               <Icon name="map-pin" size={16} tint={request.location.name === a.name ? color.coralText : color.muted} />
               <T v="bodyStrong" style={{ flex: 1 }}>
                 {a.name}

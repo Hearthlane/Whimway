@@ -272,7 +272,7 @@ function EditProfile({ open, onClose }: { open: boolean; onClose: () => void }) 
           <T v="smallStrong">Accessibility</T>
           <TextInput value={accessibility} onChangeText={setAccessibility} placeholder="e.g. step-free access, short walks" placeholderTextColor={color.faint} maxLength={300} accessibilityLabel="Accessibility needs" style={s.input} testID="edit-accessibility" />
         </View>
-        <Press accessibilityRole="switch" accessibilityState={{ checked: alcoholFree }} onPress={() => setAlcoholFree(!alcoholFree)} style={s.toggle} testID="edit-alcohol-free">
+        <Press accessibilityRole="switch" accessibilityState={{ checked: alcoholFree }} aria-checked={alcoholFree} onPress={() => setAlcoholFree(!alcoholFree)} style={s.toggle} testID="edit-alcohol-free">
           <View style={{ flex: 1, gap: 2 }}>
             <T v="bodyStrong">Skip bars and drinking spots</T>
             <T v="small" tone={color.muted}>
