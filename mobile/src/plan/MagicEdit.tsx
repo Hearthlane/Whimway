@@ -47,14 +47,24 @@ export function MagicEditSheet({ open, onClose, plan, busy, error, onApply }: { 
       onClose={onClose}
       title="Magic edit"
       footer={
-        <Button
-          testID="magic-apply"
-          label={busy ? "Reworking your plan…" : "Apply"}
-          icon="star"
-          busy={busy}
-          disabled={!preview || preview.kind === "noop"}
-          onPress={() => onApply(text.trim())}
-        />
+        <View style={{ gap: space.sm }}>
+          {/* Next to the button, so "why nothing changed" is always in view. */}
+          {error ? (
+            <View accessibilityLiveRegion="polite">
+              <Notice tone="coral" icon="alert-circle">
+                {error}
+              </Notice>
+            </View>
+          ) : null}
+          <Button
+            testID="magic-apply"
+            label={busy ? "Reworking your plan…" : "Apply"}
+            icon="star"
+            busy={busy}
+            disabled={!preview || preview.kind === "noop"}
+            onPress={() => onApply(text.trim())}
+          />
+        </View>
       }
     >
       <T v="body" tone={color.muted}>
@@ -83,13 +93,6 @@ export function MagicEditSheet({ open, onClose, plan, busy, error, onApply }: { 
           <T v="small" tone={color.inkSoft} style={{ flex: 1 }}>
             {preview.summary}
           </T>
-        </View>
-      ) : null}
-      {error ? (
-        <View style={{ marginTop: space.md }}>
-          <Notice tone="coral" icon="alert-circle">
-            {error}
-          </Notice>
         </View>
       ) : null}
     </Sheet>
