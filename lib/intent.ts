@@ -213,8 +213,13 @@ export function interpret(input: string, now: DateTime): Draft {
     draft.companions = "friends";
     draft.participants ??= 2;
   }
-  if (/\b(family|kids|my parents|my mom|my dad)\b/.test(text))
-    draft.companions ??= "family";
+  // Kids or family make it a family outing, even with a partner along ("my wife and 2 kids").
+  if (/\b(family|kids|children|my parents|my mom|my dad)\b/.test(text) && (!draft.companions || draft.companions === "partner")) {
+    const adults = /\b(wife|husband|partner|spouse)\b/.test(text) ? 2 : 1;
+    draft.companions = "family";
+    // "Kids" with no number: assume two of them.
+    if (/\b(kids|children)\b/.test(text) && (draft.participants ?? 0) <= adults) draft.participants = adults + 2;
+  }
   // One child or parent named ("my 15 year old daughter"): the two of you.
   const kids = text.match(new RegExp(`\\b${NUM}\\s+(?:kids|children|grandkids|grandchildren)\\b`));
   if (/\bmy (?:\d{1,2}[- ]year[- ]old |teenage |little )?(daughter|son|kid|child|mom|mum|dad|mother|father|grandson|granddaughter)\b/.test(text)) {

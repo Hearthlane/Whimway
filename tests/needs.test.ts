@@ -93,3 +93,18 @@ describe("built-in plan titles fit the outing", () => {
     expect(romanticTitles).toContain(demoSelect(r, gtaCatalog, []).title);
   });
 });
+
+describe("who is coming", () => {
+  it("a partner plus kids is a family outing for everyone", () => {
+    const r = plan("Sunday afternoon with my 2 kids and my wife, something indoors");
+    expect(r.companions).toBe("family");
+    expect(r.participants).toBe(4);
+    const w = plan("day out with my husband and the kids");
+    expect(w.companions).toBe("family");
+    expect(w.participants).toBe(4);
+  });
+  it("a date stays a date, and friends with kids stay friends", () => {
+    expect(plan("dinner with my wife").companions).toBe("partner");
+    expect(plan("3 friends and their kids at the park").companions).toBe("friends");
+  });
+});
