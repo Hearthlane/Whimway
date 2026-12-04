@@ -913,14 +913,19 @@ export class Planner {
     const named = group.key === "custom" ? group.query.toLowerCase() : "";
     const exact = (p: CandidatePlace) =>
       named && p.name.toLowerCase().replace(/[^a-z0-9 ]/g, "").trim() === named.replace(/[^a-z0-9 ]/g, "").trim() ? 5 : 0;
+    // In a list to pick from, places within the budget come first, unless named outright.
+    const over = (p: CandidatePlace) =>
+      p.price.high !== null && p.price.high > request.budget ? 1.5 : 0;
     const rank = async (pool: CandidatePlace[]) => {
       pool.sort(
         (a, b) =>
           exact(b) +
           score(b, request, this.crowd) -
+          over(b) -
           distance(b.point, request.area.center) / 4000 -
           (exact(a) +
             score(a, request, this.crowd) -
+            over(a) -
             distance(a.point, request.area.center) / 4000),
       );
       const detailed = await Promise.all(
