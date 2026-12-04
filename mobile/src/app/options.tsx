@@ -141,7 +141,7 @@ function OptionCard({ option, chosen, onPick, testID }: { option: Option; chosen
   const at = (iso: string) => DateTime.fromISO(iso).setZone(zone);
   const start = at(p.stops[0].arrival);
   const end = at(p.stops[p.stops.length - 1].departure);
-  const each = p.cost.high ? `${money(p.cost.low, p.cost.currency)}–${money(p.cost.high, p.cost.currency)} each` : "Free";
+  const each = p.cost.high ? `${money(p.cost.low, p.cost.currency)}–${money(p.cost.high, p.cost.currency)}${p.cost.unknown ? "+" : ""} each` : p.cost.unknown ? "Prices not listed" : "Free";
   return (
     <Press testID={testID} accessibilityRole="button" accessibilityLabel={`${option.label}: ${p.stops.map((s) => s.place.name).join(", ")}`} scaleTo={0.985} onPress={onPick} style={[s.card, chosen && s.cardOn]}>
       <View style={s.photos}>

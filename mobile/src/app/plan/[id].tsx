@@ -358,7 +358,10 @@ export default function PlanScreen() {
   const start = DateTime.fromISO(plan.stops[0]?.arrival ?? "").setZone(zone);
   const end = DateTime.fromISO(plan.stops.at(-1)?.departure ?? "").setZone(zone);
   const people = plan.request.participants;
-  const perPerson = plan.cost.high === 0 ? "Free" : `${money(plan.cost.low, plan.cost.currency)}–${money(plan.cost.high, plan.cost.currency)}`;
+  // Unpriced stops add nothing to the range, so "$0" can mean "no prices listed", not free.
+  const free = plan.cost.high === 0 && !plan.cost.unknown;
+  const unpriced = plan.cost.high === 0 && plan.cost.unknown > 0;
+  const perPerson = free ? "Free" : unpriced ? "Varies" : `${money(plan.cost.low, plan.cost.currency)}–${money(plan.cost.high, plan.cost.currency)}${plan.cost.unknown ? "+" : ""}`;
   const isPast = start.isValid && start < DateTime.now();
   const warnings = plan.issues.filter((i) => !["HOURS_UNCERTAIN"].includes(i.code) || plan.demo === false);
   return (
@@ -387,8 +390,8 @@ export default function PlanScreen() {
             <Stat value={start.isValid ? start.toFormat("h:mm a") : "—"} label={end.isValid ? `until ${end.toFormat("h:mm a")}` : ""} />
             <View style={s.statRule} />
             <Stat
-              value={plan.cost.high === 0 ? "Free" : perPerson}
-              label={plan.cost.high === 0 ? "nothing to pay" : plan.request.budgetBasis === "total" ? `each, about ${money(plan.cost.high * people, plan.cost.currency)} for ${people}` : "each"}
+              value={perPerson}
+              label={free ? "nothing to pay" : unpriced ? "prices not listed" : plan.request.budgetBasis === "total" ? `each, about ${money(plan.cost.high * people, plan.cost.currency)} for ${people}` : "each"}
             />
             <View style={s.statRule} />
             <Stat value={`${plan.stops.length} ${plan.stops.length === 1 ? "stop" : "stops"}`} label={`${(plan.totalMeters / 1000).toFixed(1)} km ${modeCopy[plan.request.mode].label.toLowerCase()}`} />
