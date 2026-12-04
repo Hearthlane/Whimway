@@ -513,6 +513,7 @@ export default function PlanScreen() {
                 swap(i);
               }}
               hitSlop={10}
+              style={s.toastAction}
             >
               <T v="smallStrong" tone={color.coral}>
                 Swap it
@@ -528,6 +529,7 @@ export default function PlanScreen() {
                 setToast(null);
               }}
               hitSlop={10}
+              style={s.toastAction}
             >
               <T v="smallStrong" tone={color.coral}>
                 Undo
@@ -644,5 +646,7 @@ const s = StyleSheet.create({
   barInner: { flex: 1, maxWidth: 720, flexDirection: "row", gap: space.sm },
   bookRow: { flexDirection: "row", alignItems: "center", gap: space.md, padding: space.md, borderRadius: radius.md, backgroundColor: color.paper, borderWidth: 1, borderColor: color.line, marginBottom: space.sm, minHeight: 64 },
   bookIcon: { width: 40, height: 40, borderRadius: 20, backgroundColor: color.mintTint, alignItems: "center", justifyContent: "center" },
+  // A 44pt-tall tap target (hitSlop does not apply on the web) that does not grow the toast.
+  toastAction: { paddingVertical: 12, paddingHorizontal: space.sm, marginVertical: -12, marginHorizontal: -space.xs },
   link: { marginTop: space.md, padding: space.md, borderRadius: radius.md, backgroundColor: color.paper, borderWidth: 1, borderColor: color.line, fontSize: 13, color: color.ink },
 });
