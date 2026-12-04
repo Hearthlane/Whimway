@@ -225,8 +225,10 @@ export default function Guide() {
       setFailed("");
       try {
         const res = await api<{ places: Option[]; widened: boolean; related?: boolean }>("guide/options", { request: { ...request, anchorPlaceIds: [] }, group, text: group === "custom" ? said : undefined, demo: store.demo });
-        // Places within the budget first, then closest first.
-        if (live) setOptions({ key: lookup, ...res, places: [...res.places].sort((x, y) => Number(overBudget(x, request.budget)) - Number(overBudget(y, request.budget)) || x.meters - y.meters) });
+        // Places known to fit the budget first, then ones with no published price, then the
+        // rest; closest first within each.
+        const fit = (p: Option) => (overBudget(p, request.budget) ? 2 : p.price.high == null ? 1 : 0);
+        if (live) setOptions({ key: lookup, ...res, places: [...res.places].sort((x, y) => fit(x) - fit(y) || x.meters - y.meters) });
       } catch (e) {
         if (live) setFailed((e as Error).message || "Couldn’t load places.");
       }
