@@ -1,7 +1,7 @@
-import { useLocalSearchParams } from "expo-router";
+import { useFocusEffect, useLocalSearchParams } from "expo-router";
 import { router } from "@/lib/nav";
 import { DateTime } from "luxon";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from "react-native";
 import Animated, { FadeInDown } from "react-native-reanimated";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -88,17 +88,20 @@ export default function Create() {
     store.track("plan_requested", { words: prompt.trim().split(/\s+/).filter(Boolean).length, edited: Object.keys(o).length });
     router.replace("/plan/new");
   };
-  // Web: Escape closes Create, unless a sheet on it already handled the key.
-  useEffect(() => {
-    if (Platform.OS !== "web") return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key !== "Escape" || e.defaultPrevented) return;
-      if (router.canGoBack()) router.back();
-      else router.replace("/");
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, []);
+  // Web: Escape closes Create, unless a sheet on it already handled the key. Only while
+  // Create is the screen in front: it stays mounted under the guide and plan screens.
+  useFocusEffect(
+    useCallback(() => {
+      if (Platform.OS !== "web") return;
+      const onKey = (e: KeyboardEvent) => {
+        if (e.key !== "Escape" || e.defaultPrevented) return;
+        if (router.canGoBack()) router.back();
+        else router.replace("/");
+      };
+      window.addEventListener("keydown", onKey);
+      return () => window.removeEventListener("keydown", onKey);
+    }, []),
+  );
   // Home's first-run "Surprise me" lands here and plans straight away, once the server is known.
   const surprised = useRef(false);
   useEffect(() => {
