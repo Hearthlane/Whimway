@@ -225,7 +225,14 @@ export default function PlanScreen() {
       const unlock = action === "remove" || action === "longer" || action === "shorter";
       const spec = toSpec(unlock ? { ...plan, stops: plan.stops.map((s, i) => (i === index ? { ...s, locked: false } : s)) } : plan);
       if (unlock) target.locked = false;
-      const edited = await api<Itinerary>("edit", { spec, stops: refs });
+      // When the person hasn't set an end time, a manual change that needs more time makes the
+      // outing longer instead of being refused for running past the old window.
+      const edited = await api<Itinerary>("edit", { spec, stops: refs }).catch((e) => {
+        if (!(e instanceof ApiError) || e.code !== "TOO_LONG" || plan.request.fixedLength) throw e;
+        const needed = refs.reduce((n, r) => n + r.minutes, 0) + plan.stops.reduce((n, s) => n + (s.travel ?? 0), 0) + 30;
+        const duration = Math.min(720, Math.max(plan.request.duration + 30, needed));
+        return api<Itinerary>("edit", { spec, stops: refs, request: { ...plan.request, duration } });
+      });
       // Changing a kept stop's length keeps it kept: the new length is the person's choice too.
       const wasKept = before.stops[index].locked && (action === "longer" || action === "shorter");
       const next = wasKept
