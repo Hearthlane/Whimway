@@ -37,3 +37,25 @@ if (existsSync(from)) {
   }
   console.log(`Moved assets/node_modules to assets/vendor (${changed} files updated).`);
 }
+
+// The same loop hits "+" (expo-router's +not-found chunk): rename those files too.
+{
+  const walk = (dir) => readdirSync(dir).flatMap((n) => (statSync(path.join(dir, n)).isDirectory() ? walk(path.join(dir, n)) : [path.join(dir, n)]));
+  const renamed = [];
+  for (const file of walk(dist)) {
+    const base = path.basename(file);
+    if (!base.includes("+")) continue;
+    const next = base.replaceAll("+", "_plus_");
+    renameSync(file, path.join(path.dirname(file), next));
+    renamed.push([base, next]);
+  }
+  if (renamed.length) {
+    for (const file of walk(dist).filter((f) => /\.(js|html|css|json|map)$/.test(f))) {
+      const text = readFileSync(file, "utf8");
+      let next = text;
+      for (const [from, to] of renamed) next = next.replaceAll(from, to);
+      if (next !== text) writeFileSync(file, next);
+    }
+    console.log(`Renamed ${renamed.length} file(s) with "+" in the name.`);
+  }
+}

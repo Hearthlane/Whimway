@@ -235,9 +235,9 @@ export function Sheet({ open, onClose, title, children, footer }: { open: boolea
     let tries = 0;
     const settle = () => {
       const target = focusables()[1] ?? focusables()[0];
-      if (target) target.focus();
+      if (target) target.focus({ preventScroll: true });
       else if (tries++ < 10) frame = window.setTimeout(settle, 30);
-      else document.getElementById(sheetId)?.focus();
+      else document.getElementById(sheetId)?.focus({ preventScroll: true });
     };
     let frame = window.setTimeout(settle, 30);
     const onKey = (e: KeyboardEvent) => {
@@ -288,7 +288,6 @@ export function Sheet({ open, onClose, title, children, footer }: { open: boolea
       </Animated.View>
   );
   // Web: an in-screen overlay, so sheets stay inside the app frame on desktop browsers.
-  if (Platform.OS === "web") return open ? <View style={[StyleSheet.absoluteFill, { zIndex: 50 }]}>{content}</View> : null;
   return (
     <Modal visible={open} transparent animationType="none" onRequestClose={onClose} statusBarTranslucent>
       {content}

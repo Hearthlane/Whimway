@@ -4,6 +4,7 @@ import Animated, { FadeIn } from "react-native-reanimated";
 import type { Itinerary } from "@shared/schema";
 import { Button, Icon, Press, T, type IconName } from "@/ui/kit";
 import { color, motion, radius, space, touch } from "@/ui/theme";
+import { placeName } from "@/lib/copy";
 
 export type Arrange = "earlier" | "later" | "remove" | "longer" | "shorter";
 
@@ -19,6 +20,7 @@ export function EditPanel({
   onArrange,
   onAdd,
   onDone,
+  adding,
 }: {
   plan: Itinerary;
   busy: boolean;
@@ -26,6 +28,8 @@ export function EditPanel({
   onArrange: (index: number, action: Arrange) => void;
   onAdd: () => void;
   onDone: () => void;
+  /** A stop is being found (slower than a re-time). */
+  adding?: boolean;
 }) {
   const zone = plan.request.location.timezone;
   const t = (iso: string) => DateTime.fromISO(iso).setZone(zone).toFormat("h:mm a");
@@ -65,7 +69,7 @@ export function EditPanel({
             </View>
             <View style={{ flex: 1 }}>
               <T v="bodyStrong" numberOfLines={1}>
-                {stop.place.name}
+                {placeName(stop.place.name)}
               </T>
               <T v="small" tone={color.muted}>
                 {t(stop.arrival)} – {t(stop.departure)}
@@ -89,7 +93,12 @@ export function EditPanel({
         </View>
       ))}
 
-      <Button kind="soft" icon="plus" label="Add a stop" busy={busy} onPress={onAdd} testID="edit-add-stop" />
+      <Button kind="soft" icon="plus" label={adding ? "Finding a stop nearby…" : "Add a stop"} busy={busy} onPress={onAdd} testID="edit-add-stop" />
+      {busy && !adding ? (
+        <T v="small" tone={color.muted} style={{ textAlign: "center" }} accessibilityLiveRegion="polite">
+          Updating times…
+        </T>
+      ) : null}
     </Animated.View>
   );
 }

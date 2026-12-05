@@ -481,11 +481,11 @@ export default function Onboarding() {
         )}
       </ScrollView>
 
-      {signingIn ? null : (
+      {signingIn || current === "who" ? null : (
         <View style={s.footer}>
           {current === "account" ? (
             <Button testID="onboarding-not-now" size="lg" kind="ghost" label="Not now, keep it on this device" onPress={next} />
-          ) : current === "who" ? null : (
+          ) : (
             <View style={{ flexDirection: "row", alignItems: "center", gap: space.md }}>
               {current === "vibes" ? (
                 <T v="smallStrong" tone={limitHit ? color.coralText : color.muted} style={{ minWidth: 72 }}>

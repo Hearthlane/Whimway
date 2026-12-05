@@ -2,7 +2,7 @@ import { DateTime } from "luxon";
 import { StyleSheet, View } from "react-native";
 import Animated, { FadeInDown } from "react-native-reanimated";
 import type { Itinerary } from "@shared/schema";
-import { modeCopy } from "@/lib/copy";
+import { modeCopy, placeName } from "@/lib/copy";
 import { PlaceImage } from "@/plan/PlaceImage";
 import { artKind } from "@/plan/StopArt";
 import { Icon, Press, T } from "@/ui/kit";
@@ -20,6 +20,8 @@ function activity(stop: Itinerary["stops"][number], hour: number) {
   if (/museum|gallery/.test(types)) return "Art & exhibits";
   if (/skating|ice_skating_rink|\brink\b/.test(types)) return "Skating";
   if (/market/.test(types)) return "Browse";
+  // A bar is drinks, even when it serves food (a second "Dinner" reads as a mistake).
+  if (/\bbar\b|_bar\b|pub|lounge|brewery|wine|cocktail/.test(types) && !/restaurant/.test(stop.place.category)) return "Drinks";
   // A pub or bar that serves food, visited at a mealtime, is the meal.
   if (/restaurant/.test(types) && ((hour >= 11 && hour < 15) || (hour >= 17 && hour < 21)))
     return hour < 15 ? "Lunch" : "Dinner";
@@ -78,7 +80,7 @@ export function Timetable({ plan, selected, onSelect }: { plan: Itinerary; selec
                 <View style={s.text}>
                   <T style={s.doing}>{activity(stop, from.hour)}</T>
                   <T v="bodyStrong" numberOfLines={2} tone={color.inkSoft}>
-                    {stop.place.name}
+                    {placeName(stop.place.name)}
                   </T>
                   <T v="small" tone={color.muted} style={{ marginTop: "auto" }}>
                     {length(minutes)}
