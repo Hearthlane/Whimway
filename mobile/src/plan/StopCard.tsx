@@ -4,7 +4,7 @@ import { useState } from "react";
 import { StyleSheet, View } from "react-native";
 import Animated, { FadeIn, FadeInDown, LinearTransition, ZoomIn } from "react-native-reanimated";
 import type { Itinerary, ItineraryStop } from "@shared/schema";
-import { money } from "@/lib/copy";
+import { money, placeName } from "@/lib/copy";
 import { Badge, Icon, Press, T, tap, type IconName } from "@/ui/kit";
 import { color, motion, radius, shadow, space } from "@/ui/theme";
 import { StopArt } from "./StopArt";
@@ -138,7 +138,7 @@ export function StopCard({
               </View>
             ) : null}
             <View style={s.body}>
-              <T v="heading">{stop.place.name}</T>
+              <T v="heading">{placeName(stop.place.name)}</T>
               <T v="small" tone={color.muted} style={{ marginTop: 2 }}>
                 {category}, {priceLabel(stop)}
               </T>

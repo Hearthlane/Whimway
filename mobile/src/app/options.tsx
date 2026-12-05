@@ -7,7 +7,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { countPlan } from "@shared/plus";
 import type { Itinerary } from "@shared/schema";
 import { api } from "@/lib/api";
-import { modeCopy, money } from "@/lib/copy";
+import { modeCopy, money, placeName } from "@/lib/copy";
 import { useStore } from "@/lib/store";
 import { Generating, stages } from "@/plan/Generating";
 import { PlaceImage } from "@/plan/PlaceImage";
@@ -141,7 +141,7 @@ function OptionCard({ option, chosen, onPick, testID }: { option: Option; chosen
   const at = (iso: string) => DateTime.fromISO(iso).setZone(zone);
   const start = at(p.stops[0].arrival);
   const end = at(p.stops[p.stops.length - 1].departure);
-  const each = p.cost.high ? `${money(p.cost.low)}–${money(p.cost.high)} each` : "Free";
+  const each = p.cost.high ? `${money(p.cost.low)}–${money(p.cost.high)}${p.cost.unknown ? "+" : ""} each` : p.cost.unknown ? "Price not listed" : "Free";
   return (
     <Press testID={testID} accessibilityRole="button" accessibilityLabel={`${option.label}: ${p.stops.map((s) => s.place.name).join(", ")}`} scaleTo={0.985} onPress={onPick} style={[s.card, chosen && s.cardOn]}>
       <View style={s.photos}>
@@ -168,7 +168,7 @@ function OptionCard({ option, chosen, onPick, testID }: { option: Option; chosen
             <View key={stop.placeId} style={s.line}>
               <T style={s.time}>{at(stop.arrival).toFormat("h:mm")}</T>
               <T v="body" numberOfLines={1} style={{ flex: 1 }}>
-                {stop.place.name}
+                {placeName(stop.place.name)}
               </T>
             </View>
           ))}

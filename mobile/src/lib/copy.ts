@@ -49,3 +49,19 @@ export function money(n: number, currency = "CAD") {
   const rounded = Math.round(n);
   return `${currency === "CAD" || currency === "USD" ? "$" : ""}${rounded}${currency === "CAD" || currency === "USD" ? "" : ` ${currency}`}`;
 }
+
+/**
+ * A venue name as people would say it: drops branch suffixes ("INBLACK Escape Room - DOWNTOWN
+ * TORONTO - EATON" → "Inblack Escape Room") and softens all-caps names ("KINTON RAMEN" →
+ * "Kinton Ramen"). Short acronyms (BBQ, AGO) stay as they are.
+ */
+export function placeName(name: string) {
+  let n = name.trim();
+  const dash = n.split(/\s[-–|]\s/);
+  if (dash.length > 1 && dash[0].length >= 4) n = dash[0];
+  n = n.replace(/\s+(?:[xX@]|at)\s+[A-Z][A-Za-z.]*(?:\s+[A-Z][A-Za-z.]*)?$/, (m) => (n.length > 26 ? "" : m));
+  const letters = n.replace(/[^A-Za-z]/g, "");
+  if (letters.length > 4 && letters === letters.toUpperCase())
+    n = n.toLowerCase().replace(/(^|[\s&/(-])([a-z])/g, (_, a, b) => a + b.toUpperCase());
+  return n;
+}

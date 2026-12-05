@@ -60,6 +60,7 @@ export default function PlanScreen() {
   const [toast, setToast] = useState<{ text: string; undo?: Itinerary; swapIndex?: number } | null>(null);
   const [feedbackOpen, setFeedbackOpen] = useState(false);
   const [shareLink, setShareLink] = useState("");
+  const [copied, setCopied] = useState(false);
   const [sharing, setSharing] = useState(false);
   const [editsUsed, setEditsUsed] = useState(0);
   const [booking, setBooking] = useState<number | null>(null);
@@ -225,7 +226,14 @@ export default function PlanScreen() {
       const unlock = action === "remove" || action === "longer" || action === "shorter";
       const spec = toSpec(unlock ? { ...plan, stops: plan.stops.map((s, i) => (i === index ? { ...s, locked: false } : s)) } : plan);
       if (unlock) target.locked = false;
-      const edited = await api<Itinerary>("edit", { spec, stops: refs });
+      // When the person hasn't set an end time, a manual change that needs more time makes the
+      // outing longer instead of being refused for running past the old window.
+      const edited = await api<Itinerary>("edit", { spec, stops: refs }).catch((e) => {
+        if (!(e instanceof ApiError) || e.code !== "TOO_LONG" || plan.request.fixedLength) throw e;
+        const needed = refs.reduce((n, r) => n + r.minutes, 0) + plan.stops.reduce((n, s) => n + (s.travel ?? 0), 0) + 30;
+        const duration = Math.min(720, Math.max(plan.request.duration + 30, needed));
+        return api<Itinerary>("edit", { spec, stops: refs, request: { ...plan.request, duration } });
+      });
       // Changing a kept stop's length keeps it kept: the new length is the person's choice too.
       const wasKept = before.stops[index].locked && (action === "longer" || action === "shorter");
       const next = wasKept
@@ -382,7 +390,13 @@ export default function PlanScreen() {
   const start = DateTime.fromISO(plan.stops[0]?.arrival ?? "").setZone(zone);
   const end = DateTime.fromISO(plan.stops.at(-1)?.departure ?? "").setZone(zone);
   const people = plan.request.participants;
-  const perPerson = plan.cost.high === 0 ? "Free" : `${money(plan.cost.low, plan.cost.currency)}–${money(plan.cost.high, plan.cost.currency)}`;
+  const free = plan.cost.high === 0 && !plan.cost.unknown;
+  const perPerson =
+    plan.cost.high === 0
+      ? plan.cost.unknown
+        ? "Price not listed"
+        : "Free"
+      : `${money(plan.cost.low, plan.cost.currency)}–${money(plan.cost.high, plan.cost.currency)}${plan.cost.unknown ? "+" : ""}`;
   const isPast = start.isValid && start < DateTime.now();
   const warnings = plan.issues.filter((i) => !["HOURS_UNCERTAIN"].includes(i.code) || plan.demo === false);
   return (
@@ -411,8 +425,8 @@ export default function PlanScreen() {
             <Stat value={start.isValid ? start.toFormat("h:mm a") : "—"} label={end.isValid ? `until ${end.toFormat("h:mm a")}` : ""} />
             <View style={s.statRule} />
             <Stat
-              value={plan.cost.high === 0 ? "Free" : perPerson}
-              label={plan.cost.high === 0 ? "nothing to pay" : plan.request.budgetBasis === "total" ? `each, about ${money(plan.cost.high * people)} for ${people}` : "each"}
+              value={perPerson}
+              label={free ? "nothing to pay" : plan.cost.high === 0 ? "check with venues" : plan.request.budgetBasis === "total" ? `each, about ${money(plan.cost.high * people)} for ${people}` : plan.cost.unknown ? "each, some prices not listed" : "each"}
             />
             <View style={s.statRule} />
             <Stat value={`${plan.stops.length} ${plan.stops.length === 1 ? "stop" : "stops"}`} label={`${(plan.totalMeters / 1000).toFixed(1)} km ${modeCopy[plan.request.mode].label.toLowerCase()}`} />
@@ -428,6 +442,7 @@ export default function PlanScreen() {
               onShiftStart={(m) => void shiftStart(m)}
               onArrange={(i, action) => void arrange(i, action)}
               onAdd={() => void magicEdit("Add one more stop at the end")}
+              adding={editBusy}
               onDone={() => setEditing(false)}
             />
           ) : (
@@ -645,7 +660,22 @@ export default function PlanScreen() {
         <T v="body" tone={color.muted}>
           Anyone with this link can view the plan and make their own copy — no app needed. Your prompt, dietary and accessibility notes aren’t included.
         </T>
-        <TextInput value={shareLink} editable={false} selectTextOnFocus multiline style={s.link} accessibilityLabel="Share link" testID="share-link" />
+        <TextInput value={shareLink} editable={false} selectTextOnFocus multiline numberOfLines={2} style={s.link} accessibilityLabel="Share link" testID="share-link" />
+        <View style={{ flexDirection: "row", gap: space.sm, marginTop: space.md }}>
+          <Button
+            testID="share-copy"
+            kind="dark"
+            icon={copied ? "check" : "copy"}
+            label={copied ? "Copied" : "Copy link"}
+            style={{ flex: 1 }}
+            onPress={() => {
+              const done = () => (setCopied(true), tap("success"), setTimeout(() => setCopied(false), 2000));
+              if (Platform.OS === "web" && typeof navigator !== "undefined" && navigator.clipboard) void navigator.clipboard.writeText(shareLink).then(done).catch(() => undefined);
+              else void Share.share({ message: shareLink }).catch(() => undefined);
+            }}
+          />
+          <Button testID="share-send" kind="soft" icon="send" label="Send…" style={{ flex: 1 }} onPress={() => void Share.share({ message: `${plan.title}: ${shareLink}`, url: shareLink, title: plan.title }).catch(() => undefined)} />
+        </View>
       </Sheet>
     </View>
   );

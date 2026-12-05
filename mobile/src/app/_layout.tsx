@@ -24,7 +24,8 @@ if (Platform.OS === "web" && typeof document !== "undefined" && !document.getEle
   const css = document.createElement("style");
   css.id = "whimway-focus";
   css.textContent = `
-    [tabindex]:focus-visible, a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visible {
+    input:focus-visible, textarea:focus-visible { outline: none !important; box-shadow: 0 0 0 2px ${color.ink}; border-radius: 12px; }
+    [tabindex]:focus-visible, a:focus-visible, button:focus-visible {
       outline: 2px solid ${color.ink} !important; outline-offset: 2px; box-shadow: 0 0 0 4px ${color.paper};
     }
     @media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; } }
