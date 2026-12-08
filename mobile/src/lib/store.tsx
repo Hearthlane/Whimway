@@ -264,6 +264,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         spec: persistSpec(PlanSpec.parse(plan)),
         saved: opts.saved ?? existing?.saved ?? false,
         createdAt: existing?.createdAt ?? new Date().toISOString(),
+        viewedAt: existing?.viewedAt,
         feedback: existing?.feedback,
         meta: metaOf(plan),
       };

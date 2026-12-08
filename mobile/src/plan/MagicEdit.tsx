@@ -60,6 +60,13 @@ export function MagicEditSheet({ open, onClose, plan, busy, error, onApply }: { 
       <T v="body" tone={color.muted}>
         Say what to change. We only touch what’s needed and keep everything you’ve locked.
       </T>
+      {error ? (
+        <View style={{ marginTop: space.md }}>
+          <Notice tone="coral" icon="alert-circle">
+            {error}
+          </Notice>
+        </View>
+      ) : null}
       <TextInput
         testID="magic-input"
         value={text}
@@ -83,13 +90,6 @@ export function MagicEditSheet({ open, onClose, plan, busy, error, onApply }: { 
           <T v="small" tone={color.inkSoft} style={{ flex: 1 }}>
             {preview.summary}
           </T>
-        </View>
-      ) : null}
-      {error ? (
-        <View style={{ marginTop: space.md }}>
-          <Notice tone="coral" icon="alert-circle">
-            {error}
-          </Notice>
         </View>
       ) : null}
     </Sheet>

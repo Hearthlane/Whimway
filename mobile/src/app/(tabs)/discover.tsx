@@ -9,7 +9,7 @@ import { activities, cuisines } from "@shared/guide";
 import { buildRequest, interpret } from "@shared/intent";
 import type { CandidatePlace } from "@shared/schema";
 import { api } from "@/lib/api";
-import { money } from "@/lib/copy";
+import { money, placeName } from "@/lib/copy";
 import { useStore } from "@/lib/store";
 import { PlaceImage } from "@/plan/PlaceImage";
 import { Gallery, Stars, WeekHours } from "@/plan/PlaceBits";
@@ -264,7 +264,7 @@ export default function Discover() {
                   <PlaceImage place={p} chosen={query ? undefined : group} style={s.photo} />
                   <View style={{ flex: 1, gap: 3 }}>
                     <T v="bodyStrong" numberOfLines={1} style={{ fontSize: 16 }}>
-                      {p.name}
+                      {placeName(p.name)}
                     </T>
                     <T v="small" tone={color.muted} numberOfLines={1}>
                       {cap(p.category)}
@@ -296,7 +296,7 @@ export default function Discover() {
         )}
       </ScrollView>
 
-      <Sheet open={Boolean(open)} onClose={() => setOpen(null)} title={open?.name ?? ""}>
+      <Sheet open={Boolean(open)} onClose={() => setOpen(null)} title={open ? placeName(open.name) : ""}>
         {open ? (
           <View style={{ gap: space.lg }}>
             <PlaceImage place={open} chosen={query ? undefined : group} style={s.hero} />

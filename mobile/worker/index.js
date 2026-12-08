@@ -38,7 +38,20 @@ export async function forward(request, env) {
   return new Response(upstream.body, { status: upstream.status, headers: out });
 }
 
+// Free Supabase projects pause after a week without activity, which takes the whole app
+// offline. Once a day, a tiny read (public poll totals) keeps the database active.
+export async function keepAlive(env) {
+  const url = env.SUPABASE_URL;
+  const key = env.SUPABASE_PUBLISHABLE_KEY;
+  if (!url || !key) return;
+  await fetch(`${url}/rest/v1/rpc/poll_tallies`, { method: "POST", headers: { apikey: key, Authorization: `Bearer ${key}`, "Content-Type": "application/json" }, body: "{}" });
+  await fetch(`${env.WHIMWAY_API_ORIGIN.replace(/\/$/, "")}/api/status`);
+}
+
 export default {
+  async scheduled(_event, env, ctx) {
+    ctx.waitUntil(keepAlive(env));
+  },
   async fetch(request, env) {
     const { pathname } = new URL(request.url);
     if (pathname === "/api" || pathname.startsWith("/api/")) return forward(request, env);
