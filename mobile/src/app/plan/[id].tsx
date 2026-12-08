@@ -26,6 +26,7 @@ import { Generating, stages } from "@/plan/Generating";
 import { Timetable } from "@/plan/Timetable";
 import { StopCard } from "@/plan/StopCard";
 import { EditPanel } from "@/plan/EditPanel";
+import { BeforeYouGo, PlanCommit } from "@/plan/PlanCommit";
 import { Badge, Button, Icon, IconButton, Notice, Press, Sheet, T, tap } from "@/ui/kit";
 import { color, radius, shadow, space } from "@/ui/theme";
 
@@ -300,6 +301,21 @@ export default function PlanScreen() {
     setToast({ text: saved ? "Saved. Find it anytime in Saved." : "Removed from Saved." });
   };
 
+  // "Set as my plan": keep it, so reminders and the calendar follow it.
+  const setAsMine = () => {
+    if (!plan) return;
+    store.remember(plan, { saved: true });
+    tap("success");
+    store.track("plan_saved", { demo: plan.demo, via: "set_as_mine" });
+    if (store.session && !plan.demo) void api("plans", toSpec(plan)).catch(() => undefined);
+    setToast({ text: "It’s your plan. Find it on Home and in Saved." });
+  };
+  const addToCalendar = () => {
+    const e = plan ? store.plans[plan.id] : undefined;
+    if (!plan || !e) return;
+    void saveFile(`${e.meta.title.replace(/[^\w]+/g, "-").toLowerCase() || "plan"}.ics`, "text/calendar", planToIcs(plan.id, e)).catch(() => undefined);
+  };
+
   const share = async () => {
     if (!plan) return;
     setSharing(true);
@@ -435,6 +451,7 @@ export default function PlanScreen() {
         </LinearGradient>
 
         <View style={s.content}>
+          <PlanCommit plan={plan} saved={Boolean(entry?.saved)} onSet={setAsMine} onDirections={go} onCalendar={addToCalendar} />
           {editing ? (
             <EditPanel
               plan={plan}
@@ -459,6 +476,8 @@ export default function PlanScreen() {
               ) : null}
             </>
           )}
+
+          <BeforeYouGo key={`${plan.id}-${plan.revision}`} plan={plan} onBook={setBooking} />
 
           <RouteMap plan={plan} selected={selected} onSelect={setSelected} />
 
@@ -600,7 +619,7 @@ export default function PlanScreen() {
         <Button testID="magic-edit" label="Magic edit" icon="star" kind="dark" onPress={() => { setEditError(""); setEditOpen(true); }} style={{ flex: 1 }} />
         <IconButton icon={entry?.saved ? "check" : "bookmark"} label={entry?.saved ? "Saved" : "Save plan"} active={entry?.saved} onPress={save} />
         <IconButton icon={sharing ? "loader" : "share"} label="Share plan" onPress={share} />
-        {entry ? <IconButton icon="calendar" label="Add to calendar" onPress={() => void saveFile(`${entry.meta.title.replace(/[^\w]+/g, "-").toLowerCase() || "plan"}.ics`, "text/calendar", planToIcs(plan.id, entry)).catch(() => undefined)} /> : null}
+        {entry ? <IconButton icon="calendar" label="Add to calendar" onPress={addToCalendar} /> : null}
         <IconButton icon="navigation" label="Start: open directions" onPress={go} tint={color.coralText} />
         </View>
       </View>
