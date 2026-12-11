@@ -17,6 +17,16 @@ const config: ExpoConfig = {
     "infoPlist": {
       "ITSAppUsesNonExemptEncryption": false,
       "NSLocationWhenInUseUsageDescription": "Whimway uses your location only when you tap “Near me”, to plan around where you are."
+    },
+    // Apple's required-reason API declarations for React Native, Expo modules and AsyncStorage.
+    "privacyManifests": {
+      "NSPrivacyTracking": false,
+      "NSPrivacyAccessedAPITypes": [
+        { "NSPrivacyAccessedAPIType": "NSPrivacyAccessedAPICategoryUserDefaults", "NSPrivacyAccessedAPITypeReasons": ["CA92.1"] },
+        { "NSPrivacyAccessedAPIType": "NSPrivacyAccessedAPICategoryFileTimestamp", "NSPrivacyAccessedAPITypeReasons": ["C617.1", "0A2A.1", "3B52.1"] },
+        { "NSPrivacyAccessedAPIType": "NSPrivacyAccessedAPICategorySystemBootTime", "NSPrivacyAccessedAPITypeReasons": ["35F9.1"] },
+        { "NSPrivacyAccessedAPIType": "NSPrivacyAccessedAPICategoryDiskSpace", "NSPrivacyAccessedAPITypeReasons": ["E174.1", "85F4.1"] }
+      ]
     }
   },
   "android": {

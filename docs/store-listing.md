@@ -35,12 +35,13 @@ and the walk, transit ride or drive in between.
 shape what you see next.
 
 Whimway is launching in the Greater Toronto Area: Toronto, Vaughan, Richmond Hill and Markham.
-
-**Whimway Plus** removes the monthly plan limit and adds planning around your saved
-places, pace and alcohol-free options, and one-tap surprise plans. Free includes five
-plans a month.
+It's free, with no account needed.
 
 Prices and opening hours come from published sources and can change. Confirm with the venue before you go.
+
+## Promotional text (170, can change without a new build)
+
+Tell it the mood, the budget and who's coming. Get a real night out in Toronto and the GTA, with times, routes and costs. Free, no account needed.
 
 ## Keywords (App Store, 100 characters)
 
@@ -49,20 +50,40 @@ date night,date ideas,things to do,toronto,hangout,plans,itinerary,couples,night
 ## Categories and rating
 
 - Primary: Lifestyle. Secondary: Travel (App Store) / Travel & Local (Google Play).
-- Age rating: 17+ on the App Store and Mature 17+ on Google Play if alcohol venues are
-  recommended; confirm in each store's questionnaire.
+- Age rating questionnaire: answer "Alcohol, Tobacco, or Drug Use or References: Infrequent/Mild"
+  (plans can include bars and drinks) and "None" for everything else. Apple then shows the rating
+  it assigns. No user-generated content is shown to other people, and there is no web browsing
+  beyond opening venue sites in an in-app browser.
 
-## Privacy answers (App Store "App Privacy", Play "Data safety")
+## App Privacy answers (App Store Connect → App Privacy)
 
-- **Location:** approximate, only when the user taps "Near me"; used for app functionality; not stored on the server.
-- **Identifiers:** a random per-install id for usage counts and anonymous votes; not linked to identity unless signed in.
-- **Usage data:** product interactions, only with consent.
-- **Contact info:** email address, only if the user signs in.
-- **Not collected:** contacts, photos, health, financial details, browsing history. No advertising or tracking.
-- Account deletion is available in the app (You → Delete my account).
+Tracking: **No**. Whimway does not track people across other companies' apps or websites.
 
-## Review notes for Apple and Google
+| Data type | Linked to the user? | Purpose | When |
+| --- | --- | --- | --- |
+| Contact Info → Email Address | Yes | App Functionality | Only if they sign in |
+| Location → Coarse Location | No | App Functionality | Only when they tap "Near me" |
+| User Content → Other User Content (the words of a plan request) | No | App Functionality | Each plan |
+| Identifiers → Device ID (a random per-install ID, not the advertising ID) | No | App Functionality, Analytics | Always |
+| Usage Data → Product Interaction | No | Analytics | Only if usage stats are on |
+| Usage Data → Advertising Data (views and taps on labelled sponsored places) | No | Developer's Advertising or Marketing | Only when one is shown |
 
-- No sign-in is required to use the app.
-- Subscriptions: Whimway Plus monthly and yearly, with a 7-day free trial. Restore purchases is on the Plus screen.
+Not collected: health, financial info, contacts, photos or videos, browsing or search history,
+purchases, sensitive info, diagnostics beyond scrubbed crash reports (declare "Diagnostics →
+Crash Data, not linked, App Functionality" to be safe).
+
+Privacy policy URL: `https://<your site>/privacy`. Support URL: `https://<your site>/`.
+
+## Review notes for Apple
+
+- No sign-in is required. Everything can be reviewed straight away; sign-in (email code) is optional and only syncs plans.
+- The app plans outings in the Greater Toronto Area. If the reviewer is elsewhere, they can type
+  "Saturday night in downtown Toronto, $60 each" and plans still work; "Near me" outside the GTA explains that it isn't available there yet.
+- There are no in-app purchases in this version.
 - External links (reservations, tickets, rides, maps) open the venue or a third-party service; Whimway takes no payment for them.
+- Account deletion: Settings → Delete my account.
+
+## Google Play data safety
+
+Same answers as the App Privacy table: data is encrypted in transit, people can request deletion
+in the app, and nothing is shared with third parties for their own use.
