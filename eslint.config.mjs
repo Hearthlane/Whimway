@@ -4,7 +4,7 @@ import ts from "eslint-config-next/typescript";
 export default defineConfig([
   ...next,
   ...ts,
-  globalIgnores([".next/**", "playwright-report/**", "test-results/**", "mobile/**"]),
+  globalIgnores([".next/**", "playwright-report/**", "test-results/**", "mobile/**", ".claude/**", "supabase/functions/api/index.js"]),
   {
     rules: {
       "@next/next/no-img-element": "off",

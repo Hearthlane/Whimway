@@ -1,4 +1,5 @@
-import { router, useLocalSearchParams } from "expo-router";
+import { useLocalSearchParams } from "expo-router";
+import { router } from "@/lib/nav";
 import { DateTime } from "luxon";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Linking, ScrollView, StyleSheet, TextInput, View } from "react-native";
@@ -241,7 +242,7 @@ export default function Discover() {
             <Button kind="soft" label="Try again" icon="refresh-cw" onPress={() => setAttempt((n) => n + 1)} />
           </View>
         ) : !sorted ? (
-          <View style={{ gap: space.md }} accessibilityLabel="Finding places">
+          <View style={{ gap: space.md }} role="progressbar" aria-busy accessibilityLabel="Finding places">
             {[0, 1, 2, 3].map((i) => (
               <Animated.View key={i} entering={FadeIn.delay(i * 80).duration(300)} style={s.skeleton} />
             ))}
@@ -272,7 +273,7 @@ export default function Discover() {
                     <View style={s.facts}>
                       <T v="smallStrong" numberOfLines={1}>{km(p.meters)}</T>
                       <View style={s.dot} />
-                      <T v="smallStrong" numberOfLines={1}>{p.price.high == null ? "Price varies" : p.price.high === 0 ? "Free" : `${money(p.price.low ?? 0)}–${money(p.price.high)}`}</T>
+                      <T v="smallStrong" numberOfLines={1}>{p.price.high == null ? "Price varies" : p.price.high === 0 ? "Free" : `${money(p.price.low ?? 0, p.price.currency)}–${money(p.price.high, p.price.currency)}`}</T>
                       {p.rating ? (
                         <>
                           <View style={s.dot} />
@@ -311,7 +312,7 @@ export default function Discover() {
               ) : null}
               <Stars rating={open.rating} reviews={open.reviews} />
               <T v="small" tone={color.muted}>
-                {open.price.high == null ? "Price varies" : open.price.high === 0 ? "Free" : `${money(open.price.low ?? 0)}–${money(open.price.high)} per person`}
+                {open.price.high == null ? "Price varies" : open.price.high === 0 ? "Free" : `${money(open.price.low ?? 0, open.price.currency)}–${money(open.price.high, open.price.currency)} per person`}
               </T>
             </View>
             <WeekHours hours={open.hours} iso={`${request.date}T12:00:00`} zone={request.location.timezone} />

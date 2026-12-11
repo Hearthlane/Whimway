@@ -1,4 +1,5 @@
-import { router, useLocalSearchParams } from "expo-router";
+import { useLocalSearchParams } from "expo-router";
+import { router } from "@/lib/nav";
 import { DateTime } from "luxon";
 import { useMemo, useState } from "react";
 import { ScrollView, StyleSheet, View } from "react-native";
@@ -73,7 +74,7 @@ export default function Home() {
           <Wordmark size={22} />
           <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm }}>
             {demo ? (
-              <View style={s.demoPill} accessibilityLabel="Demo mode">
+              <View style={s.demoPill} role="group" accessibilityLabel="Demo mode">
                 <T v="smallStrong" tone={color.warning} style={{ fontSize: 13 }}>
                   Demo data
                 </T>

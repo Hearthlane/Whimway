@@ -73,6 +73,9 @@ function TileMap({ plan, selected, onSelect, onError }: { plan: Itinerary; selec
           onError={onError}
           style={{ position: "absolute", left: t.px, top: t.py, width: TILE, height: TILE }}
           accessibilityIgnoresInvertColors
+          alt=""
+          accessibilityLabel=""
+          accessible={false}
         />
       ))}
       <Svg width={width} height={H} style={StyleSheet.absoluteFill}>
@@ -131,8 +134,8 @@ function GoogleMapImage({ plan, onSelect, onError }: { plan: Itinerary; onSelect
     return `${API_URL}/api/staticmap?${q}`;
   }, [plan]);
   return (
-    <View style={s.wrap} accessibilityLabel={`Map of ${model.stops.length} stops`}>
-      <Image source={{ uri: src }} onError={onError} style={StyleSheet.absoluteFill} contentFit="cover" transition={200} accessibilityIgnoresInvertColors />
+    <View style={s.wrap} role="group" accessibilityLabel={`Map of ${model.stops.length} stops`}>
+      <Image source={{ uri: src }} onError={onError} style={StyleSheet.absoluteFill} contentFit="cover" transition={200} accessibilityIgnoresInvertColors alt="" accessibilityLabel="" accessible={false} />
       <View style={s.legend}>
         {model.stops.map((st) => (
           <Pressable key={st.id} onPress={() => onSelect(st.id)} accessibilityRole="button" accessibilityLabel={`Stop ${st.n}: ${st.name}`} style={s.legendItem}>
@@ -173,7 +176,7 @@ function Sketch({ plan, model, selected, onSelect }: { plan: Itinerary; model: R
   };
   const placed = model.stops.map((st) => ({ ...st, ...pinAt(st.point) }));
   return (
-    <View style={s.wrap} accessibilityLabel={`Route sketch of ${model.stops.length} stops, not to scale`}>
+    <View style={s.wrap} role="group" accessibilityLabel={`Route sketch of ${model.stops.length} stops, not to scale`}>
       <Svg width="100%" height="100%" viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="xMidYMid meet">
         <Rect x={0} y={0} width={W} height={H} fill={color.mintTint} />
         {Array.from({ length: 9 }, (_, i) => (

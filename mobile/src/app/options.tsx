@@ -143,7 +143,7 @@ function OptionCard({ option, others, best, chosen, onPick, testID }: { option: 
   const end = at(p.stops[p.stops.length - 1].departure);
   const hours = end.diff(start, "minutes").minutes / 60;
   const length = hours < 1 ? `${Math.round(hours * 60)} min` : `${Math.round(hours * 2) / 2} hr`;
-  const each = p.cost.high ? `${money(p.cost.low)}–${money(p.cost.high)}${p.cost.unknown ? "+" : ""}` : p.cost.unknown ? "Price not listed" : "Free";
+  const each = p.cost.high ? `${money(p.cost.low, p.cost.currency)}–${money(p.cost.high, p.cost.currency)}${p.cost.unknown ? "+" : ""}` : p.cost.unknown ? "Price not listed" : "Free";
   // What sets this option apart: stops the other options don't have.
   const inAll = new Set(p.stops.map((x) => x.placeId).filter((id) => others.every((o) => o.plan.stops.some((x) => x.placeId === id))));
   const unique = p.stops.filter((x) => !inAll.has(x.placeId));

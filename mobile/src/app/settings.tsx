@@ -1,5 +1,5 @@
 import Constants from "expo-constants";
-import { router } from "expo-router";
+import { router } from "@/lib/nav";
 import * as WebBrowser from "expo-web-browser";
 import { useState, type ReactNode } from "react";
 import { Platform, ScrollView, StyleSheet, View } from "react-native";

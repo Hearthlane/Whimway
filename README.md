@@ -134,6 +134,7 @@ See [docs/providers.md](docs/providers.md) for exact steps, API restrictions, ne
 | `WHIMWAY_PLUS_ENABLED`                               | `true` turns on Plus limits and the paywall. Default off: the app is free and ad-supported                                 |
 | `WHIMWAY_PROVIDER_CACHE`                             | `off` disables the Google response cache (default on)                                                                       |
 | `HOURLY_BROWSE_LIMIT`, `GLOBAL_DAILY_BROWSE_LIMIT`   | Place-list budgets per person per hour (120) and site-wide per day (2000)                                                   |
+| `HOURLY_PHOTO_LIMIT`                                 | Venue photo loads per network per hour (600); each is a paid Google Places Photo call                                    |
 | `WHIMWAY_DEMO_MODE`                                  | `true` allows demo data outside production (`npm run preview` sets it)                                                      |
 
 The only service-role key is `SUPABASE_SECRET_KEY`, read by the server for sponsored campaigns; it is never sent to the app. Public keys and map ID are build-time Next.js variables: rebuild after changing them. Provider secrets and the model are runtime server variables. Inspect names/presence only; do not dump credentials.

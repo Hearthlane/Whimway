@@ -1,5 +1,6 @@
 import { Image } from "expo-image";
-import { router, useLocalSearchParams } from "expo-router";
+import { useLocalSearchParams } from "expo-router";
+import { router } from "@/lib/nav";
 import { DateTime } from "luxon";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ScrollView, StyleSheet, TextInput, View } from "react-native";
@@ -224,8 +225,10 @@ export default function Guide() {
       setFailed("");
       try {
         const res = await api<{ places: Option[]; widened: boolean; related?: boolean }>("guide/options", { request: { ...request, anchorPlaceIds: [] }, group, text: group === "custom" ? said : undefined, demo: store.demo });
-        // "Closest first" means closest first.
-        if (live) setOptions({ key: lookup, ...res, places: [...res.places].sort((x, y) => x.meters - y.meters) });
+        // Places known to fit the budget first, then ones with no published price, then the
+        // rest; closest first within each.
+        const fit = (p: Option) => (overBudget(p, request.budget) ? 2 : p.price.high == null ? 1 : 0);
+        if (live) setOptions({ key: lookup, ...res, places: [...res.places].sort((x, y) => fit(x) - fit(y) || x.meters - y.meters) });
       } catch (e) {
         if (live) setFailed((e as Error).message || "Couldn’t load places.");
       }
@@ -266,10 +269,10 @@ export default function Guide() {
     when: ["When are you heading out?", "Places are checked against their opening hours for this time."],
     food: ["Are you eating?", "If you’ve already eaten, the plan skips restaurants."],
     cuisine: ["What are you hungry for?", likesOf.length ? `${coming.map((p) => p.name).join(" & ")}’s favourites come first.` : liked.length ? "Your usual picks come first." : "Pick one, or type what you’re craving."],
-    foodPlace: [a.food === "light" ? "Somewhere for coffee or dessert" : `${named(a.cuisine, a.cuisineText)} near you`, "Open at your time, closest first. Pick one."],
+    foodPlace: [a.food === "light" ? "Somewhere for coffee or dessert" : `${named(a.cuisine, a.cuisineText)} near you`, "Open at your time. In your budget first, then closest."],
     fun: ["Want something to do as well?", a.food === "none" ? "Since you’re not eating, pick what the outing is about." : "Before or after you eat."],
     kind: ["What sounds fun?", "Pick one, or type what you have in mind."],
-    funPlace: [`${named(a.kind, a.kindText)} near you`, "Open at your time, closest first. Pick one."],
+    funPlace: [`${named(a.kind, a.kindText)} near you`, "Open at your time. In your budget first, then closest."],
     travel: ["How are you getting around?", "This sets how far apart the stops can be."],
     extras: ["Anything else?", "All optional. Skip it if you’re happy."],
     review: ["Here’s what you picked", "Next you’ll get a few different timetables to choose from."],
@@ -445,6 +448,7 @@ export default function Guide() {
               onRetry={() => setAttempt((n) => n + 1)}
               onBack={back}
               prefix="guide-food-place"
+              budget={request.budget}
               value={a.foodPlace}
               onPick={(p) => answer({ foodPlace: p }, "foodPlace")}
               onSkip={() => answer({ foodPlace: places?.[0] }, "foodPlace")}
@@ -479,6 +483,7 @@ export default function Guide() {
               onRetry={() => setAttempt((n) => n + 1)}
               onBack={back}
               prefix="guide-fun-place"
+              budget={request.budget}
               value={a.funPlace}
               onPick={(p) => answer({ funPlace: p }, "funPlace")}
               onSkip={() => answer({ funPlace: places?.[0] }, "funPlace")}
@@ -607,7 +612,7 @@ function Tiles({ groups, value, onPick, prefix, usualLabel = "Your usual" }: { g
             <Press testID={`${prefix}-${g.key}`} accessibilityRole="button" accessibilityState={{ selected: on }} accessibilityLabel={`${g.label}. ${g.hint}`} scaleTo={0.96} onPress={() => onPick(g.key)} style={[s.tile, on && s.tileOn]}>
               <View>
                 {guidePhotos[g.key] ? (
-                  <Image source={guidePhotos[g.key]} style={s.tilePhoto} contentFit="cover" transition={200} accessibilityIgnoresInvertColors alt="" accessible={false} />
+                  <Image source={guidePhotos[g.key]} style={s.tilePhoto} contentFit="cover" transition={200} accessibilityIgnoresInvertColors alt="" accessibilityLabel="" accessible={false} />
                 ) : (
                   <View style={[s.tilePhoto, s.tilePlain]}>
                     <T v="title" tone={color.inkSoft} numberOfLines={1}>
@@ -642,7 +647,11 @@ function Tiles({ groups, value, onPick, prefix, usualLabel = "Your usual" }: { g
   );
 }
 
+/** A place whose published range goes above the per-person budget. */
+const overBudget = (p: Option, budget: number) => p.price.high != null && p.price.high > budget;
+
 function Places({
+  budget,
   value,
   onPick,
   onSkip,
@@ -658,6 +667,7 @@ function Places({
   said,
   related,
 }: {
+  budget: number;
   said?: string;
   related?: boolean;
   group?: string;
@@ -684,7 +694,7 @@ function Places({
     );
   if (!places)
     return (
-      <View style={{ gap: space.md }} accessibilityLabel="Finding places">
+      <View style={{ gap: space.md }} role="progressbar" aria-busy accessibilityLabel="Finding places">
         {[0, 1, 2].map((i) => (
           <Animated.View key={i} entering={FadeIn.delay(i * 90).duration(300)} style={s.skeleton} />
         ))}
@@ -707,7 +717,7 @@ function Places({
         const on = value?.id === p.id;
         return (
           <Animated.View key={p.id} entering={FadeInDown.delay((i % 4) * 60).duration(240)}>
-            <Press testID={`${prefix}-${i}`} accessibilityRole="button" accessibilityState={{ selected: on }} accessibilityLabel={`${p.name}, ${p.category}, ${km(p.meters)} away`} scaleTo={0.98} onPress={() => onPick(p)} style={[s.place, on && s.rowOn]}>
+            <Press testID={`${prefix}-${i}`} accessibilityRole="button" accessibilityState={{ selected: on }} accessibilityLabel={`${p.name}, ${p.category}, ${km(p.meters)} away${overBudget(p, budget) ? ", over your budget" : ""}`} scaleTo={0.98} onPress={() => onPick(p)} style={[s.place, on && s.rowOn]}>
               <PlaceImage place={p} chosen={group} style={s.placePhoto} />
               <View style={{ flex: 1, gap: 3 }}>
                 <T v="bodyStrong" numberOfLines={1} style={{ fontSize: 16 }}>
@@ -719,7 +729,9 @@ function Places({
                 <View style={s.facts}>
                   <T v="smallStrong">{km(p.meters)}</T>
                   <View style={s.dot} />
-                  <T v="smallStrong">{p.price.high == null ? "Price varies" : p.price.high === 0 ? "Free" : `${money(p.price.low ?? 0)}–${money(p.price.high)}`}</T>
+                  <T v="smallStrong" tone={overBudget(p, budget) ? color.danger : undefined}>
+                    {p.price.high == null ? "Price varies" : p.price.high === 0 ? "Free" : `${money(p.price.low ?? 0, p.price.currency)}–${money(p.price.high, p.price.currency)}`}
+                  </T>
                   {p.rating ? (
                     <>
                       <View style={s.dot} />
@@ -728,6 +740,11 @@ function Places({
                     </>
                   ) : null}
                 </View>
+                {overBudget(p, budget) ? (
+                  <T v="small" tone={color.danger}>
+                    {`Over your budget (${money(budget, p.price.currency)} each)`}
+                  </T>
+                ) : null}
               </View>
               {on ? (
                 <Animated.View entering={ZoomIn.duration(180)} style={s.check}>

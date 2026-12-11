@@ -16,7 +16,8 @@ export async function rateLimit(
     | "signal"
     | "browse"
     | "ad"
-    | "tile",
+    | "tile"
+    | "photo",
   userId?: string,
 ) {
   const ip = clientIp(request);
@@ -49,7 +50,11 @@ export async function rateLimit(
                 ? 120 // sponsored views and taps
                 : kind === "tile"
                   ? 2400 // map tiles: a dozen per map, cached
-                  : 50;
+                  : kind === "photo"
+                    ? // Venue photos: a dozen per screen. Images can't send the install header,
+                      // so this is per network; each one is a paid Google call, hence a ceiling.
+                      limit("HOURLY_PHOTO_LIMIT", 600)
+                    : 50;
   if (
     (await counter(
       `${kind}:${identity}:${costly ? today : Math.floor(Date.now() / 3600000)}`,

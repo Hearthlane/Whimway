@@ -21,3 +21,21 @@ describe("client address", () => {
     expect(clientIp(req({ "x-vercel-forwarded-for": "9.9.9.9", "x-whimway-client-ip": "1.2.3.4", "x-whimway-proxy-secret": "" }))).toBe("9.9.9.9");
   });
 });
+
+describe("venue photos have their own allowance", () => {
+  afterEach(() => vi.unstubAllEnvs());
+  it("a screenful of photos never uses up the general read allowance", async () => {
+    const { rateLimit } = await import("../lib/server/security");
+    const photo = () => req({ "x-forwarded-for": "203.0.113.77" });
+    // Well past the 180 reads an hour, still within the photo allowance.
+    for (let i = 0; i < 250; i++) await rateLimit(photo(), "photo");
+    await expect(rateLimit(photo(), "read")).resolves.toBeUndefined();
+  });
+  it("but photos still have a ceiling", async () => {
+    vi.stubEnv("HOURLY_PHOTO_LIMIT", "5");
+    const { rateLimit } = await import("../lib/server/security");
+    const photo = () => req({ "x-forwarded-for": "203.0.113.78" });
+    for (let i = 0; i < 5; i++) await rateLimit(photo(), "photo");
+    await expect(rateLimit(photo(), "photo")).rejects.toMatchObject({ status: 429 });
+  });
+});

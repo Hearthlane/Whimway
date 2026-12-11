@@ -1,7 +1,8 @@
 import { LinearGradient } from "expo-linear-gradient";
 import { saveFile } from "@/lib/files";
 import { planToIcs } from "@/plan/calendar";
-import { router, useLocalSearchParams } from "expo-router";
+import { useLocalSearchParams } from "expo-router";
+import { router } from "@/lib/nav";
 import { DateTime } from "luxon";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Linking, Platform, Pressable, ScrollView, Share, StyleSheet, TextInput, View } from "react-native";
@@ -406,13 +407,10 @@ export default function PlanScreen() {
   const start = DateTime.fromISO(plan.stops[0]?.arrival ?? "").setZone(zone);
   const end = DateTime.fromISO(plan.stops.at(-1)?.departure ?? "").setZone(zone);
   const people = plan.request.participants;
+  // Unpriced stops add nothing to the range, so "$0" can mean "no prices listed", not free.
   const free = plan.cost.high === 0 && !plan.cost.unknown;
-  const perPerson =
-    plan.cost.high === 0
-      ? plan.cost.unknown
-        ? "Price not listed"
-        : "Free"
-      : `${money(plan.cost.low, plan.cost.currency)}–${money(plan.cost.high, plan.cost.currency)}${plan.cost.unknown ? "+" : ""}`;
+  const unpriced = plan.cost.high === 0 && plan.cost.unknown > 0;
+  const perPerson = free ? "Free" : unpriced ? "Varies" : `${money(plan.cost.low, plan.cost.currency)}–${money(plan.cost.high, plan.cost.currency)}${plan.cost.unknown ? "+" : ""}`;
   const isPast = start.isValid && start < DateTime.now();
   const warnings = plan.issues.filter((i) => !["HOURS_UNCERTAIN"].includes(i.code) || plan.demo === false);
   return (
@@ -442,7 +440,7 @@ export default function PlanScreen() {
             <View style={s.statRule} />
             <Stat
               value={perPerson}
-              label={free ? "nothing to pay" : plan.cost.high === 0 ? "check with venues" : plan.request.budgetBasis === "total" ? `each, about ${money(plan.cost.high * people)} for ${people}` : plan.cost.unknown ? "each, some prices not listed" : "each"}
+              label={free ? "nothing to pay" : unpriced ? "prices not listed" : plan.request.budgetBasis === "total" ? `each, about ${money(plan.cost.high * people, plan.cost.currency)} for ${people}` : plan.cost.unknown ? "each, some prices not listed" : "each"}
             />
             <View style={s.statRule} />
             <Stat value={`${plan.stops.length} ${plan.stops.length === 1 ? "stop" : "stops"}`} label={`${(plan.totalMeters / 1000).toFixed(1)} km ${modeCopy[plan.request.mode].label.toLowerCase()}`} />
@@ -485,7 +483,7 @@ export default function PlanScreen() {
 
           {plan.cost.unknown || plan.cost.high > plan.request.budget ? (
             <Notice icon="credit-card">
-              {plan.cost.high > plan.request.budget ? `Top of the range is above your ${money(plan.request.budget)}/person budget. Try “make it cheaper”. ` : ""}
+              {plan.cost.high > plan.request.budget ? `Top of the range is above your ${money(plan.request.budget, plan.cost.currency)}/person budget. Try “make it cheaper”. ` : ""}
               {plan.cost.unknown ? `${plan.cost.unknown} stop${plan.cost.unknown > 1 ? "s have" : " has"} no published price.` : ""}
             </Notice>
           ) : null}
@@ -590,6 +588,7 @@ export default function PlanScreen() {
                 swap(i);
               }}
               hitSlop={10}
+              style={s.toastAction}
             >
               <T v="smallStrong" tone={color.coral}>
                 Swap it
@@ -605,6 +604,7 @@ export default function PlanScreen() {
                 setToast(null);
               }}
               hitSlop={10}
+              style={s.toastAction}
             >
               <T v="smallStrong" tone={color.coral}>
                 Undo
@@ -736,5 +736,7 @@ const s = StyleSheet.create({
   barInner: { flex: 1, maxWidth: 720, flexDirection: "row", gap: space.sm },
   bookRow: { flexDirection: "row", alignItems: "center", gap: space.md, padding: space.md, borderRadius: radius.md, backgroundColor: color.paper, borderWidth: 1, borderColor: color.line, marginBottom: space.sm, minHeight: 64 },
   bookIcon: { width: 40, height: 40, borderRadius: 20, backgroundColor: color.mintTint, alignItems: "center", justifyContent: "center" },
+  // A 44pt-tall tap target (hitSlop does not apply on the web) that does not grow the toast.
+  toastAction: { paddingVertical: 12, paddingHorizontal: space.sm, marginVertical: -12, marginHorizontal: -space.xs },
   link: { marginTop: space.md, padding: space.md, borderRadius: radius.md, backgroundColor: color.paper, borderWidth: 1, borderColor: color.line, fontSize: 13, color: color.ink },
 });

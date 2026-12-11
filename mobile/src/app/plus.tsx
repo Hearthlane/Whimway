@@ -97,6 +97,7 @@ export default function Plus() {
                   testID={`plus-${key}`}
                   accessibilityRole="radio"
                   accessibilityState={{ checked: on }}
+                  aria-checked={on}
                   accessibilityLabel={`${p.label}, $${p.amount} per ${p.per}`}
                   onPress={() => {
                     tap("select");
