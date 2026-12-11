@@ -8,7 +8,7 @@ export default function Page() {
       <h2>Check before you go</h2>
       <p>Confirm opening hours, prices, reservations, age requirements, dietary needs and access with each venue. Price ranges are estimates and may leave out taxes, tips, tickets, transport and parking. Routes may not reflect traffic, closures or sidewalk conditions. Follow local laws, including those on alcohol.</p>
       <h2>Bookings and other services</h2>
-      <p>Links to reservations, tickets, rides and maps open other companies' services. Whimway takes no payment for them and is not a party to anything you agree with them.</p>
+      <p>Links to reservations, tickets, rides and maps open other companies’ services. Whimway takes no payment for them and is not a party to anything you agree with them.</p>
       <h2>Your account</h2>
       <p>You can use Whimway without an account. If you sign in, keep access to your email secure. You can delete your account at any time in Settings.</p>
       <h2>Fair use</h2>
