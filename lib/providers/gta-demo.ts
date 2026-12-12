@@ -1115,7 +1115,17 @@ function relevance(
     s -= 3;
   if (
     /\b(gluten|celiac|coeliac)/i.test(req.dietary ?? "") &&
-    /ramen|udon|noodle|pizza|pasta|italian|dumpling|bakery|bagel|brewery/.test(t)
+    /ramen|udon|noodle|pizza|pasta|italian|dumpling|bakery|bagel|brewery/.test(
+      t,
+    )
+  )
+    s -= 3;
+  if (
+    /\bhalal\b/i.test(req.dietary ?? "") &&
+    !/halal/.test(t) &&
+    /ramen|pork|izakaya|charcuterie|bbq|barbecue|brewery|pub|beer|cocktail|bar\b/.test(
+      t,
+    )
   )
     s -= 3;
   // Prefer places close to the centre of the chosen area (or to kept stops on "less walking").

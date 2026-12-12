@@ -65,7 +65,7 @@ export function EditPanel({
         <View key={stop.placeId} style={s.stop} testID={`edit-stop-${i + 1}`}>
           <View style={s.stopTop}>
             <View style={s.num}>
-              <T v="smallStrong">{i + 1}</T>
+              <T v="smallStrong" maxFontSizeMultiplier={1.3}>{i + 1}</T>
             </View>
             <View style={{ flex: 1 }}>
               <T v="bodyStrong" numberOfLines={1}>

@@ -32,6 +32,8 @@ export default function TabsLayout() {
           : { backgroundColor: color.paper, borderTopColor: color.line, height: 68, paddingTop: 6, paddingBottom: 8 },
         tabBarItemStyle: wide ? { justifyContent: "flex-start", minHeight: 52, borderRadius: 14, paddingHorizontal: 12 } : undefined,
         tabBarActiveBackgroundColor: wide ? color.canvas : undefined,
+        // A phone's tab bar has a fixed height, and iOS's own tab bars keep their label size too.
+        tabBarAllowFontScaling: wide,
         tabBarLabelStyle: { fontFamily: font.bodyMedium, fontSize: wide ? 16 : 13 },
         sceneStyle: { backgroundColor: color.canvas },
       }}
