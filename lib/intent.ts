@@ -213,6 +213,26 @@ function parseClock(text: string) {
   return undefined;
 }
 
+/** Holidays people plan around by name, with the date they fall on. */
+const HOLIDAYS: { words: RegExp; month: number; day: number; evening?: boolean }[] = [
+  { words: /\bnew ?years? ?eve\b|\bnye\b/, month: 12, day: 31, evening: true },
+  { words: /\bnew ?years?(?: day)?\b/, month: 1, day: 1 },
+  { words: /\bvalentines?(?: day)?\b/, month: 2, day: 14 },
+  { words: /\bchristmas eve\b|\bxmas eve\b/, month: 12, day: 24 },
+  {
+    words: /\b(?:christmas|xmas)(?: day)?\b(?! (?:lights?|markets?|trees?|village|shopping|light show|movies?|party|parties|cookies))/,
+    month: 12,
+    day: 25,
+  },
+  { words: /\bboxing day\b/, month: 12, day: 26 },
+  { words: /\bhalloween\b/, month: 10, day: 31, evening: true },
+  { words: /\bcanada day\b/, month: 7, day: 1 },
+];
+function holidayIn(text: string) {
+  const clean = text.replace(/[’']/g, "");
+  return HOLIDAYS.find((h) => h.words.test(clean));
+}
+
 export function interpret(input: string, now: DateTime): Draft {
   const text = ` ${input.toLowerCase().replace(/[’']/g, "'")} `;
   const draft: Draft = { vibes: [], interests: [] };
@@ -457,8 +477,21 @@ export function interpret(input: string, now: DateTime): Draft {
     day = local.plus({ days: delta });
   }
   if (!day && /\b(this weekend|the weekend|weekend)\b/.test(text)) {
-    const delta = local.weekday >= 6 ? 0 : 6 - local.weekday;
+    // "Next weekend", said on a Saturday or Sunday, is the one after this.
+    const delta =
+      local.weekday >= 6
+        ? /\bnext weekend\b/.test(text)
+          ? 13 - local.weekday
+          : 0
+        : 6 - local.weekday;
     day = local.plus({ days: delta });
+  }
+  // Holidays with a date ("new year's eve", "valentine's day"): the next one, today included.
+  const holiday = holidayIn(text);
+  if (!day && holiday) {
+    let at = local.set({ month: holiday.month, day: holiday.day });
+    if (at.startOf("day") < local.startOf("day")) at = at.plus({ years: 1 });
+    day = at;
   }
   if (/\blate (lunch|afternoon)\b/.test(text)) partOfDay = "lateLunch";
   else if (/\blate (breakfast|morning)\b/.test(text)) partOfDay = "brunch";
@@ -483,6 +516,8 @@ export function interpret(input: string, now: DateTime): Draft {
   )
     partOfDay = "day";
 
+  // New year's eve and Halloween are evenings unless they said otherwise.
+  if (!partOfDay && holiday?.evening) partOfDay = "evening";
   const clock = parseClock(text);
   const startHour = {
     sunrise: 7,
@@ -533,8 +568,12 @@ export function interpret(input: string, now: DateTime): Draft {
         !day &&
         !clock &&
         partOfDay &&
-        over[partOfDay] !== undefined &&
-        local.hour >= over[partOfDay];
+        ((over[partOfDay] !== undefined && local.hour >= over[partOfDay]) ||
+          // "Lunch", asked at 3 pm or later, is tomorrow's lunch.
+          (partOfDay === "afternoon" &&
+            /\blunch\b/.test(text) &&
+            !/\bafternoon\b/.test(text) &&
+            local.hour >= 15));
       start =
         (!day && clock) || mealOver
           ? start.plus({ days: 1 })
@@ -542,10 +581,15 @@ export function interpret(input: string, now: DateTime): Draft {
             ? roundUp(local.plus({ minutes: 10 }), 15)
             : soon;
     }
+    // New year's eve runs to midnight: start at 8 and plan five hours.
+    const yearEnd =
+      holiday?.month === 12 && holiday.day === 31 && partOfDay === "evening" && !clock;
+    if (yearEnd) start = start.set({ hour: 20, minute: 0 });
     draft.date = start.toISODate()!;
     draft.startTime = start.toFormat("HH:mm");
-    draft.duration =
-      partOfDay === "late"
+    draft.duration = yearEnd
+      ? 300
+      : partOfDay === "late"
         ? 180
         : partOfDay === "evening"
           ? 240

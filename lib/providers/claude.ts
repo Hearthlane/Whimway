@@ -42,6 +42,7 @@ const SYSTEM = [
   "Keep every locked stop with its EXACT placeId, minutes and reason. When remixing or editing, change only unlocked stops and follow the instruction.",
   "When the request text names an order (\"coffee then a walk\", \"dinner and then a show\"), visit the stops in that order. With a diet such as vegetarian or vegan, pick food stops where they can eat well, not steak, barbecue or seafood places.",
   "Avoid two stops of the same kind (two game venues, two restaurants) and long backtracking. Use a proper meal at meal times when the outing spans one.",
+  "When the request text names something specific (ramen, a dessert crawl, karaoke, a rooftop, a museum), include a stop that is that thing whenever a candidate fits; a dessert or food crawl may have several stops of that kind. When they want to talk (a first date, \"somewhere we can talk\", grandparents visiting), prefer quiet places to sit over cinemas, loud bars and escape rooms.",
   "communitySentiment (-1 to 1) is how other people reacted; use it only to break ties.",
   "Write a warm, specific 2-5 word title (no venue names, no colons), a one or two sentence summary, and for each stop one or two short sentences on why it suits THIS group. Plain words, no hype, no emoji.",
 ].join("\n");
