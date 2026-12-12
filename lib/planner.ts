@@ -72,9 +72,16 @@ export function score(
   // A vegetarian or vegan group is poorly served by a steakhouse or a wing bar, even if it has one salad.
   const meatLed =
     /vegetarian|vegan/.test(diet) &&
-    /steak|bbq|barbecue|smokehouse|burger|wings|fried chicken|rotisserie|charcuterie|seafood|oyster|fish|tonkotsu|butcher|korean bbq/.test(
+    /steak|bbq|barbecue|smokehouse|burger|wings|fried chicken|rotisserie|charcuterie|seafood|oyster|fish|tonkotsu|ramen|butcher|korean bbq/.test(
       text,
     );
+  // Gluten-free: noodle, pizza, pasta, dumpling and bakery kitchens are built on wheat.
+  const glutenFree = /gluten|coeliac|celiac/.test(diet);
+  const wheatLed =
+    glutenFree &&
+    !/gluten[- ]free/.test(text) &&
+    /ramen|udon|noodle|pizza|pizzeria|pasta|italian|dumpling|bakery|bagel|pretzel|brewery|beer/.test(text);
+  const servesGlutenFree = glutenFree && /gluten[- ]free|celiac|coeliac/.test(text);
   const taste = Math.max(
     -3,
     Math.min(
@@ -96,8 +103,8 @@ export function score(
     crowdFor(p, crowd) * 0.3 +
     taste * 0.15 +
     vibeFit(p, request?.vibes ?? []) * 0.2 +
-    (serves ? 0.8 : 0) -
-    (meatLed ? 0.8 : 0) -
+    (serves || servesGlutenFree ? 0.8 : 0) -
+    (meatLed || wheatLed ? 0.8 : 0) -
     (overBudget ? 0.4 : 0)
   );
 }
