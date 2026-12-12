@@ -38,3 +38,33 @@ describe("Round 22: money and newcomers", () => {
     expect(ask("I just moved here, what should I see first").interests).toContain("Arts & culture");
   });
 });
+
+describe("Round 22: when it starts", () => {
+  it("'after 7' is 7 in the evening", () => {
+    expect(ask("this friday after 7")).toMatchObject({ date: "2026-12-18", startTime: "19:00" });
+    expect(ask("saturday morning after 9").startTime).toBe("09:00");
+  });
+  it("a double date is four people and '8 girls' is eight", () => {
+    expect(ask("double date")).toMatchObject({ participants: 4, companions: "friends" });
+    expect(ask("bachelorette party, 8 girls")).toMatchObject({ participants: 8, companions: "friends" });
+  });
+  it("a morning workout then brunch starts in the morning", () => {
+    expect(ask("morning workout then brunch")).toMatchObject({ date: "2026-12-15", startTime: "10:00" });
+  });
+  it("a study spot is just you, somewhere calm", () => {
+    const r = ask("study spot with good coffee");
+    expect(r).toMatchObject({ participants: 1, companions: "solo" });
+    expect(r.vibes).toContain("chill");
+  });
+  it("sunset starts before the sun goes down", () => {
+    const [h] = ask("sunset somewhere pretty").startTime.split(":").map(Number);
+    expect(h).toBeGreaterThanOrEqual(15);
+    expect(h).toBeLessThanOrEqual(16);
+  });
+  it("a bite before a game is short and done before the puck drops", () => {
+    expect(ask("quick bite before a leafs game")).toMatchObject({ startTime: "17:00", duration: 105 });
+  });
+  it("'next week' is next week's Saturday", () => {
+    expect(ask("my parents are visiting next week").date).toBe("2026-12-26");
+  });
+});
