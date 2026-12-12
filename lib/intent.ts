@@ -8,7 +8,7 @@ import {
   toLocation,
   type Area,
 } from "./areas";
-import { sunriseMinutes } from "./arc";
+import { sunriseMinutes, sunsetMinutes } from "./arc";
 import type { TasteProfile } from "./profile";
 import { PlanRequest, type Vibe, type interests } from "./schema";
 
@@ -97,7 +97,7 @@ const vibeWords: [Vibe, RegExp][] = [
   ["cinematic", /\b(cinematic|movie|film|aesthetic|main character)(?![a-z])/],
   [
     "chill",
-    /\b(chill|relax\w*|low[- ]key|lazy|calm|laid[- ]back|quiet|somewhere we can talk|not too loud|(?:hates?|no|not|nothing|don't like|dont like|avoid) (?:too |really |super )?loud|slow(?:[- ]paced)?|no rush|easy[- ]going|take it easy|gentle)(?![a-z])/,
+    /\b(chill|relax\w*|low[- ]key|lazy|calm|laid[- ]back|quiet|somewhere we can talk|not too loud|(?:hates?|no|not|nothing|don't like|dont like|avoid) (?:too |really |super )?loud|slow(?:[- ]paced)?|no rush|easy[- ]going|take it easy|gentle|study spot|place to study|somewhere to study|studying|get (?:some )?work done|laptop[- ]friendly)(?![a-z])/,
   ],
   [
     "lively",
@@ -136,7 +136,7 @@ const interestWords: [Interest, RegExp][] = [
   ],
   [
     "Arts & culture",
-    /\b(arts?|artsy|museums?|gallery|galleries|culture|theatre|theater|history|cinema|movies?|films?|cinematic|a show|shows|concerts?|comedy|stand-up|a play|musicals?|ballet|opera|gigs?|classics|must[- ]sees?|sights|sightseeing|landmarks?|iconic|touristy|tourist|first time (?:in|visiting)|visiting toronto|(?:visiting )?from out of town|show (?:them|her|him|me|us) (?:around|toronto|the city)|tourists?)(?![a-z])/,
+    /\b(arts?|artsy|museums?|gallery|galleries|culture|theatre|theater|history|cinema|movies?|films?|cinematic|a show|shows|concerts?|comedy|stand-up|a play|musicals?|ballet|opera|gigs?|classics|must[- ]sees?|sights|sightseeing|landmarks?|iconic|touristy|tourist|first time (?:in|visiting)|visiting toronto|(?:just|recently) moved (?:here|to)|new (?:to|in) (?:town|toronto|the city)|what should i see|(?:visiting )?from out of town|show (?:them|her|him|me|us) (?:around|toronto|the city)|tourists?)(?![a-z])/,
   ],
   [
     "Relaxation",
@@ -201,12 +201,15 @@ function parseClock(text: string) {
   // "Tomorrow at 2", "around 7": a bare hour. Outings rarely start before 8 am, so 1 to 7
   // is afternoon or evening; 8 to 11 is evening when the words say so.
   const bare = text.match(
-    /\b(?:at|around|for|from|starting|start at)\s+(\d{1,2})(?![\d:])(?!\s*(?:people|persons?|friends|of us|guys|kids|adults|hours?|hrs?|h\b|min|minutes?|stops?|places?|\$|%|or more|-|to\b|and\b))/,
+    /\b(?:at|around|for|from|starting|start at|after)\s+(\d{1,2})(?![\d:])(?!\s*(?:people|persons?|friends|of us|guys|kids|adults|hours?|hrs?|h\b|min|minutes?|stops?|places?|\$|%|or more|-|to\b|and\b))/,
   );
-  if (bare && /\b(?:at|around|from|starting|start at)\s/.test(bare[0])) {
+  if (bare && /\b(?:at|around|from|starting|start at|after)\s/.test(bare[0])) {
     const h = Number(bare[1]);
     if (h >= 1 && h <= 12) {
-      const evening = /\b(night|evening|tonight|dinner|drinks)\b/.test(text);
+      // "After 9" is nearly always the evening, unless they said morning.
+      const evening =
+        /\b(night|evening|tonight|dinner|drinks)\b/.test(text) ||
+        (/^after\s/.test(bare[0]) && !/\b(morning|breakfast|brunch)\b/.test(text));
       return { h: h === 12 ? 12 : h <= 7 || evening ? h + 12 : h, min: 0 };
     }
   }
@@ -248,31 +251,70 @@ export function interpret(input: string, now: DateTime): Draft {
   }
   const friends = text.match(
     new RegExp(
-      `\\b${NUM}\\s+(?:of my\\s+)?(?:friends|buddies|pals|mates|roommates|coworkers|co-workers|colleagues|teammates|people from work)`,
+      `\\b${NUM}\\s+(?:of (my|his|her|their|our)\\s+)?(?:friends|buddies|pals|mates|roommates|coworkers|co-workers|colleagues|teammates|people from work)`,
     ),
   );
-  if (friends) {
+  if (friends && friends[2] && friends[2] !== "my" && friends[2] !== "our") {
+    // "My son and 4 of his friends": the child, their friends and you.
+    draft.companions = "family";
+    draft.participants = Math.min(20, num(friends[1]) + 2);
+  } else if (friends) {
     draft.companions = "friends";
     draft.participants = Math.min(20, num(friends[1]) + 1);
   } else if (
-    /\b(friends|the boys|the girls|the gang|crew|squad|buddies|roommates)\b/.test(
+    /\b(friends|the boys|the girls|the gang|crew|squad|buddies|roommates|coworkers|co-workers|colleagues|teammates|people from work)\b/.test(
       text,
     )
   ) {
     draft.companions = "friends";
     draft.participants ??= 4;
   }
+  // "For 6", "a group of 10", "party of six". Not "for a couple hours" or "for 3 hours".
   const group =
+    text.match(new RegExp(`\\b(?:group|party|table|crowd|bunch) of\\s+(?:about\\s+|around\\s+)?${NUM}\\b`)) ??
     text.match(
-      new RegExp(
-        `\\b(?:for|group of|party of)\\s+${NUM}(?:\\s+(?:people|of us|adults|persons))?\\b`,
-      ),
-    ) ?? text.match(new RegExp(`\\b${NUM}\\s+(?:of us|people|adults)\\b`));
+      /\b(?:for)\s+(\d{1,2}|two|three|four|five|six|seven|eight|nine|ten)(?:\s+(?:people|of us|adults|persons|guests))?\b(?!\s*(?:hours?|hrs?|h\b|minutes?|mins?|pm|am|o'?clock|bucks|dollars|each|a person|per|:\d|\$|\s*-?\s*ish))/,
+    ) ??
+    text.match(new RegExp(`\\b${NUM}\\s+(?:of us|people|adults|guests)\\b`));
   if (group && num(group[1]) >= 1)
     draft.participants = Math.min(20, num(group[1]));
+  // A double date is four people; "8 girls" or "6 guys" counts them.
+  if (/\bdouble date\b/.test(text)) {
+    draft.companions = "friends";
+    draft.participants = 4;
+  }
+  const crowd = text.match(
+    new RegExp(`\\b${NUM}\\s+(?:girls|guys|ladies|women|men|dudes|boys|lads|gals)\\b`),
+  );
+  if (crowd && !friends && num(crowd[1]) >= 2) {
+    draft.companions = "friends";
+    draft.participants = Math.min(20, num(crowd[1]));
+  }
+  // "Study spot", "somewhere to get work done": just you, at a quiet table.
+  if (
+    /\b(study spot|place to study|somewhere to study|study session|studying|get (?:some )?work done|laptop[- ]friendly)\b/.test(text) &&
+    !draft.companions
+  ) {
+    draft.companions = "solo";
+    draft.participants = 1;
+  }
+  // "5 fourteen year olds", "6 teens": a group of kids; under 13 brings an adult along.
+  const youngWords = "(?:\\d{1,2}|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen)";
+  const youngGroup = text.match(
+    new RegExp(`\\b${NUM}\\s+(?:(${youngWords})[- ]?(?:year[- ]olds?|yr[- ]olds?|yo)|(teens|teenagers|tweens))\\b`),
+  );
+  if (youngGroup && num(youngGroup[1]) >= 2) {
+    const ageWords: Record<string, number> = { five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12, thirteen: 13, fourteen: 14, fifteen: 15, sixteen: 16, seventeen: 17 };
+    const age = youngGroup[3] ? 14 : Number(youngGroup[2]) || ageWords[youngGroup[2]] || 10;
+    draft.companions = age < 13 ? "family" : "friends";
+    draft.participants = Math.min(20, num(youngGroup[1]) + (age < 13 ? 1 : 0));
+  }
   // "Just me and my roommate" names someone else, so it isn't a solo outing.
   if (
-    /\b(solo|by myself|alone|just me|me time|on my own)\b/.test(text) &&
+    (/\b(solo|by myself|alone|just me|me time|on my own|treat myself|for myself)\b/.test(text) ||
+      // "A walk with my dog" and nobody else.
+      (/\b(?:with|and) my (?:dog|pup|puppy|doggo)\b/.test(text) &&
+        !/\b(we|us|our|friends?|partner|wife|husband|girlfriend|boyfriend|family|kids|mom|dad)\b/.test(text))) &&
     !/\b(?:just )?me and (?:my|a|the)\b/.test(text)
   ) {
     draft.companions = "solo";
@@ -426,7 +468,7 @@ export function interpret(input: string, now: DateTime): Draft {
   ) {
     draft.budgetLevel = "low";
   } else if (
-    /\b(splurge|fancy|treat (?:her|him|them|ourselves|myself)|luxur\w*|bougie|upscale|high[- ]end|money (?:isn'?t|is not|is no) (?:an )?(?:issue|object|problem)|no budget|whatever it costs|go all out|all out)\b/.test(
+    /\b(splurge|fancy|treat (?:her|him|them|ourselves|myself)|luxur\w*|bougie|upscale|high[- ]end|money(?:'?s| is)? (?:isn'?t |is not |not |no )?(?:an )?(?:issue|object|problem)|spare no expense|(?:price|cost|money) (?:doesn'?t|does not) matter|somewhere (?:really )?special|no budget|whatever it costs|go all out|all out)\b/.test(
       text,
     )
   ) {
@@ -486,6 +528,8 @@ export function interpret(input: string, now: DateTime): Draft {
         : 6 - local.weekday;
     day = local.plus({ days: delta });
   }
+  // "Next week": the Saturday of next week, when people have time.
+  if (!day && /\bnext week\b/.test(text)) day = local.plus({ days: 6 - local.weekday + 7 });
   // Holidays with a date ("new year's eve", "valentine's day"): the next one, today included.
   const holiday = holidayIn(text);
   if (!day && holiday) {
@@ -503,7 +547,9 @@ export function interpret(input: string, now: DateTime): Draft {
     )
   )
     partOfDay ??= "evening";
-  else if (/\bbrunch\b/.test(text)) partOfDay = "brunch";
+  else if (/\bbrunch\b/.test(text))
+    // "Morning workout then brunch" starts in the morning.
+    partOfDay = /\bmorning\b/.test(text) ? "morning" : "brunch";
   else if (/\b(afternoon|lunch)\b/.test(text)) partOfDay = "afternoon";
   else if (/\b(sunrise|sun rise|sunup|dawn|first light)\b/.test(text))
     partOfDay = "sunrise";
@@ -530,13 +576,23 @@ export function interpret(input: string, now: DateTime): Draft {
     evening: 18,
     late: 21,
   };
-  if (day || clock || partOfDay) {
+  const sunsetAsk = /\b(sunset|sun ?set|golden hour)\b/.test(text);
+  // "Quick bite before a Leafs game": done by about 6:45 for a 7 pm start.
+  const beforeEvent =
+    !clock &&
+    /\bbefore (?:a|the|our|my|their) (?:\w+ )?(?:game|show|concert|gig|play|match|movie|film|musical)\b/.test(text);
+  if (day || clock || partOfDay || sunsetAsk || beforeEvent) {
     let start: DateTime = (day ?? local).startOf("day");
     if (clock) start = start.set({ hour: clock.h, minute: clock.min });
     else if (partOfDay === "sunrise") {
       // Be there a little before the sun comes up.
       const at =
         Math.floor((sunriseMinutes(start.toISODate()!) - 15) / 15) * 15;
+      start = start.set({ hour: Math.floor(at / 60), minute: at % 60 });
+    } else if (beforeEvent) start = start.set({ hour: 17, minute: 0 });
+    else if (sunsetAsk) {
+      // Get there a little before the sun goes down.
+      const at = Math.floor((sunsetMinutes(start.toISODate()!) - 45) / 15) * 15;
       start = start.set({ hour: Math.floor(at / 60), minute: at % 60 });
     } else if (partOfDay)
       start = start.set({
@@ -587,7 +643,9 @@ export function interpret(input: string, now: DateTime): Draft {
     if (yearEnd) start = start.set({ hour: 20, minute: 0 });
     draft.date = start.toISODate()!;
     draft.startTime = start.toFormat("HH:mm");
-    draft.duration = yearEnd
+    draft.duration = beforeEvent
+      ? 105
+      : yearEnd
       ? 300
       : partOfDay === "late"
         ? 180
@@ -614,7 +672,10 @@ export function interpret(input: string, now: DateTime): Draft {
     ) ??
     text.match(/\b(\d{1,2})\.5\s*(?:hours?|hrs?|h)\b/);
   const hourAndHalf = /\ban hour and a half\b/.test(text);
-  if (halfHours || hourAndHalf) {
+  if (beforeEvent && !halfHours && !hourAndHalf && !hours && !minutesSaid) {
+    draft.duration = 105;
+    draft.fixedLength = true;
+  } else if (halfHours || hourAndHalf) {
     const whole = halfHours ? num(halfHours[1]) : 1;
     draft.duration = Math.max(60, Math.min(720, (whole || 1) * 60 + 30));
     draft.fixedLength = true;
