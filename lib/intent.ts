@@ -126,7 +126,7 @@ const interestWords: [Interest, RegExp][] = [
   ],
   [
     "Arts & culture",
-    /\b(arts?|artsy|museum|gallery|galleries|culture|theatre|theater|history|cinema|movie|film|cinematic)(?![a-z])/,
+    /\b(arts?|artsy|museum|gallery|galleries|culture|theatre|theater|history|cinema|movies?|films?|cinematic|a show|shows|concerts?|comedy|stand-up|a play|musicals?|ballet|opera|gigs?)(?![a-z])/,
   ],
   ["Relaxation", /\b(relax\w*|spa|chill|cozy|cosy|calm|tea|quiet|read|reading|books?|bookstores?|bookshops?|library)(?![a-z])/],
   [
@@ -169,6 +169,18 @@ function parseClock(text: string) {
   }
   const h24 = text.match(/\b(?:at|around|from)\s+([01]?\d|2[0-3]):([0-5]\d)\b/);
   if (h24) return { h: Number(h24[1]), min: Number(h24[2]) };
+  // "Tomorrow at 2", "around 7": a bare hour. Outings rarely start before 8 am, so 1 to 7
+  // is afternoon or evening; 8 to 11 is evening when the words say so.
+  const bare = text.match(
+    /\b(?:at|around|for|from|starting|start at)\s+(\d{1,2})(?![\d:])(?!\s*(?:people|persons?|friends|of us|guys|kids|adults|hours?|hrs?|h\b|min|minutes?|stops?|places?|\$|%|or more|-|to\b|and\b))/,
+  );
+  if (bare && /\b(?:at|around|from|starting|start at)\s/.test(bare[0])) {
+    const h = Number(bare[1]);
+    if (h >= 1 && h <= 12) {
+      const evening = /\b(night|evening|tonight|dinner|drinks)\b/.test(text);
+      return { h: h === 12 ? 12 : h <= 7 || evening ? h + 12 : h, min: 0 };
+    }
+  }
   return undefined;
 }
 
@@ -218,7 +230,7 @@ export function interpret(input: string, now: DateTime): Draft {
     draft.participants ??= 2;
   }
   // Kids or family make it a family outing, even with a partner along ("my wife and 2 kids").
-  if (/\b(family|kids|children|my parents|my mom|my dad)\b/.test(text) && (!draft.companions || draft.companions === "partner")) {
+  if (/\b(family|kids|children|my parents|my mom|my mum|my dad|grandparents?|grandma|grandpa|(?:little |big |younger |older )?(?:brother|sister|siblings?)|my (?:son|daughter|nephew|niece|cousins?))\b/.test(text) && (!draft.companions || draft.companions === "partner")) {
     const adults = /\b(wife|husband|partner|spouse)\b/.test(text) ? 2 : 1;
     draft.companions = "family";
     // "Kids" with no number: assume two of them.
@@ -226,7 +238,7 @@ export function interpret(input: string, now: DateTime): Draft {
   }
   // One child or parent named ("my 15 year old daughter"): the two of you.
   const kids = text.match(new RegExp(`\\b${NUM}\\s+(?:kids|children|grandkids|grandchildren)\\b`));
-  if (/\bmy (?:\d{1,2}[- ]year[- ]old |teenage |little )?(daughter|son|kid|child|mom|mum|dad|mother|father|grandson|granddaughter)\b/.test(text)) {
+  if (/\bmy (?:\d{1,2}[- ]year[- ]old |teenage |little |big |younger |older )?(daughter|son|kid|child|mom|mum|dad|mother|father|grandson|granddaughter|brother|sister|nephew|niece|cousin|grandma|grandpa|grandmother|grandfather)\b/.test(text)) {
     draft.companions = "family";
     draft.participants ??= 2;
   }
@@ -295,7 +307,7 @@ export function interpret(input: string, now: DateTime): Draft {
   ) {
     draft.budgetLevel = "low";
   } else if (
-    /\b(splurge|fancy|treat (?:her|him|them|ourselves)|luxur\w*|bougie|upscale)\b/.test(
+    /\b(splurge|fancy|treat (?:her|him|them|ourselves|myself)|luxur\w*|bougie|upscale|high[- ]end|money (?:isn'?t|is not|is no) (?:an )?(?:issue|object|problem)|no budget|whatever it costs|go all out|all out)\b/.test(
       text,
     )
   ) {
@@ -310,7 +322,15 @@ export function interpret(input: string, now: DateTime): Draft {
   const local = now.setZone(zone);
   let day: DateTime | undefined;
   let partOfDay:
-    "morning" | "brunch" | "afternoon" | "evening" | "late" | undefined;
+    | "morning"
+    | "brunch"
+    | "day"
+    | "afternoon"
+    | "lateLunch"
+    | "afterWork"
+    | "evening"
+    | "late"
+    | undefined;
   if (/\b(tonight|this evening)\b/.test(text)) {
     day = local;
     partOfDay = "evening";
@@ -340,19 +360,26 @@ export function interpret(input: string, now: DateTime): Draft {
     const delta = local.weekday >= 6 ? 0 : 6 - local.weekday;
     day = local.plus({ days: delta });
   }
-  if (/\b(late night|after dark|midnight|late)\b/.test(text))
+  if (/\blate (lunch|afternoon)\b/.test(text)) partOfDay = "lateLunch";
+  else if (/\blate (breakfast|morning)\b/.test(text)) partOfDay = "brunch";
+  else if (/\b(late night|after dark|midnight|late)\b/.test(text))
     partOfDay = "late";
   else if (/\b(night|evening|dinner|sunset)\b/.test(text))
     partOfDay ??= "evening";
   else if (/\bbrunch\b/.test(text)) partOfDay = "brunch";
   else if (/\b(afternoon|lunch)\b/.test(text)) partOfDay = "afternoon";
   else if (/\b(morning|breakfast|sunrise)\b/.test(text)) partOfDay = "morning";
+  else if (/\bafter (work|school|class)\b/.test(text)) partOfDay = "afterWork";
+  else if (/\b(family day|day out|daytime|during the day|day with|beach day|museum day)\b/.test(text)) partOfDay = "day";
 
   const clock = parseClock(text);
   const startHour = {
     morning: 10,
     brunch: 11,
+    day: 11,
     afternoon: 13,
+    lateLunch: 14,
+    afterWork: 17,
     evening: 18,
     late: 21,
   };
@@ -362,7 +389,7 @@ export function interpret(input: string, now: DateTime): Draft {
     else if (partOfDay)
       start = start.set({
         hour: startHour[partOfDay],
-        minute: partOfDay === "evening" ? 30 : 0,
+        minute: partOfDay === "evening" || partOfDay === "afterWork" ? 30 : 0,
       });
     // A named future day with no time ("Saturday") starts around noon; today starts soon.
     else if (day && !day.hasSame(local, "day"))
@@ -390,6 +417,7 @@ export function interpret(input: string, now: DateTime): Draft {
   }
 
   // How long
+  const minutesSaid = text.match(/\b(\d{2,3})\s*-?\s*(?:minutes?|mins?)\b/);
   const hours = text.match(
     new RegExp(`\\b${NUM}\\s*(?:-|to)?\\s*(?:\\d\\s*)?(?:hours?|hrs?)\\b`),
   );
@@ -397,7 +425,10 @@ export function interpret(input: string, now: DateTime): Draft {
     draft.duration = Math.max(60, Math.min(720, num(hours[1]) * 60));
     draft.fixedLength = true;
   }
-  else if (/\b(all day|full day|whole day|day trip)\b/.test(text))
+  else if (minutesSaid) {
+    draft.duration = Math.max(60, Math.min(720, Number(minutesSaid[1])));
+    draft.fixedLength = true;
+  } else if (/\b(all day|full day|whole day|day trip)\b/.test(text))
     draft.duration = 480;
   else if (/\b(quick|short|an hour|little while)\b/.test(text))
     draft.duration = 120;

@@ -1,4 +1,5 @@
 import Constants from "expo-constants";
+import { useLocalSearchParams } from "expo-router";
 import { router } from "@/lib/nav";
 import * as WebBrowser from "expo-web-browser";
 import { useState, type ReactNode } from "react";
@@ -25,7 +26,9 @@ export default function Settings() {
   const store = useStore();
   const { profile, session, setProfile, history } = store;
   const [message, setMessage] = useState("");
-  const [signingIn, setSigningIn] = useState(false);
+  // "Sign in" from another screen (a daily limit, for one) opens the sign-in sheet straight away.
+  const { signin } = useLocalSearchParams<{ signin?: string }>();
+  const [signingIn, setSigningIn] = useState(signin === "1");
   const [confirm, setConfirm] = useState<"device" | "account" | "history" | null>(null);
   const plus = isPlus(profile);
   const open = store.unlocked;
@@ -141,7 +144,7 @@ export default function Settings() {
         <Group title="About">
           <Row icon="shield" label="Privacy policy" onPress={() => void WebBrowser.openBrowserAsync(`${SHARE_ORIGIN}/privacy`)} chevron />
           <Row icon="file-text" label="Terms" onPress={() => void WebBrowser.openBrowserAsync(`${SHARE_ORIGIN}/terms`)} chevron />
-          <Row icon="info" label="Version" detail={`Whimway beta ${Constants.expoConfig?.version ?? ""} · Greater Toronto`} />
+          <Row icon="info" label="Version" detail={`Whimway ${Constants.expoConfig?.version ?? ""} · Greater Toronto`} />
         </Group>
 
         {session ? (
