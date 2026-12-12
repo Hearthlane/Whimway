@@ -20,9 +20,12 @@ export default function Saved() {
   const past = saved.filter(([, e]) => e.meta.date < now).sort((a, b) => b[1].meta.date.localeCompare(a[1].meta.date));
 
   const reuse = (e: PlanEntry) => {
-    // "Do it again": same request (vibes, budget, who, where), new date — fresh venues.
+    // "Do it again": same request (vibes, budget, who, where), new date, fresh venues.
     const tomorrow = DateTime.now().setZone(e.spec.request.location.timezone).plus({ days: 1 }).toISODate()!;
-    setPending({ ...e.spec.request, date: tomorrow, excludedPlaceIds: [] });
+    // Leave out last time's stops (but keep any place the plan was built around) so it's new.
+    const anchors = new Set(e.spec.request.anchorPlaceIds);
+    const before = e.spec.stops.map((st) => st.placeId).filter((placeId) => !anchors.has(placeId));
+    setPending({ ...e.spec.request, date: tomorrow, excludedPlaceIds: [...new Set([...e.spec.request.excludedPlaceIds, ...before])].slice(-100) });
     router.push("/plan/new");
   };
 
