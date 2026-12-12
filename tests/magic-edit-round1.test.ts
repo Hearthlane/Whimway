@@ -21,7 +21,7 @@ describe("Magic Edit does what was asked (round 1 fixes)", () => {
   it("gibberish is not guessed at", () => {
     const op = interpretEdit("asdkjh qwe zzzz !!!", plan, req);
     expect(op.kind).toBe("noop");
-    expect(op.summary).toMatch(/didn't understand/);
+    expect(op.summary).toMatch(/didn’t understand/);
   });
   it("'brunch first' reorders instead of replacing", () => {
     const op = interpretEdit("Swap the order: brunch first", plan, req);

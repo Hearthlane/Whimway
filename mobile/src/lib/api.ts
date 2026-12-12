@@ -68,7 +68,7 @@ export async function api<T>(
     if (e instanceof ApiError) throw e;
     if (controller.signal.aborted)
       throw new ApiError("That took too long. Check your connection and try again.", "TIMEOUT");
-    throw new ApiError("Can't reach Whimway right now. Check your connection and try again.", "OFFLINE");
+    throw new ApiError("Can’t reach Whimway right now. Check your connection and try again.", "OFFLINE");
   } finally {
     clearTimeout(timer);
   }

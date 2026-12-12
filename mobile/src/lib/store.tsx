@@ -34,7 +34,7 @@ export type PlanEntry = {
     startTime: string;
     stops: number;
     demo: boolean;
-    brief?: { placeId: string; name: string; kind: string; at: string; until: string; mapsUrl: string }[];
+    brief?: { placeId: string; name: string; kind: string; at: string; until: string; mapsUrl: string; address?: string }[];
   };
 };
 /** What the person looked at and searched for, on this device only. */
@@ -108,6 +108,7 @@ function metaOf(plan: Itinerary | PlanSpec): PlanEntry["meta"] {
         at: s.arrival,
         until: s.departure,
         mapsUrl: s.place.mapsUrl,
+        address: s.place.address ? s.place.address.slice(0, 200) : undefined,
       }))
     : undefined;
   return {

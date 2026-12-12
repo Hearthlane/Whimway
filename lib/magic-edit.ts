@@ -262,7 +262,7 @@ function interpret(
       action: "",
       patch: {},
       summary:
-        "I didn't understand that. Try something like “swap dinner for sushi”, “make it cheaper” or “add dessert at the end”.",
+        "I didn’t understand that. Try something like “swap dinner for sushi”, “make it cheaper” or “add dessert at the end”.",
     };
 
   // "Home by 4", "finish by 3:30": fit the plan inside that end time.
@@ -425,7 +425,7 @@ function interpret(
         patch: {},
         summary: stops.some((st) => st.locked && (st.priceHigh ?? 1) > 0)
           ? "The stops that cost money are locked in. Tap one and choose “Let it change” to swap it for something cheaper."
-          : "Every stop is already free, so there's nothing cheaper to swap in.",
+          : "Every stop is already free, so there’s nothing cheaper to swap in.",
       };
     return {
       kind: "replace",
@@ -459,7 +459,7 @@ function interpret(
         targets: [],
         action: "",
         patch: { indoorOnly: true },
-        summary: "Already all indoors — you're covered if it rains.",
+        summary: "Every stop is already indoors, so you’re covered if it rains.",
       };
     return {
       kind: "replace",
