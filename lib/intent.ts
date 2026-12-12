@@ -97,7 +97,7 @@ const vibeWords: [Vibe, RegExp][] = [
   ["cinematic", /\b(cinematic|movie|film|aesthetic|main character)(?![a-z])/],
   [
     "chill",
-    /\b(chill|relax\w*|low[- ]key|lazy|calm|laid[- ]back|quiet|somewhere we can talk|not too loud|slow(?:[- ]paced)?|no rush|easy[- ]going|take it easy|gentle)(?![a-z])/,
+    /\b(chill|relax\w*|low[- ]key|lazy|calm|laid[- ]back|quiet|somewhere we can talk|not too loud|(?:hates?|no|not|nothing|don't like|dont like|avoid) (?:too |really |super )?loud|slow(?:[- ]paced)?|no rush|easy[- ]going|take it easy|gentle)(?![a-z])/,
   ],
   [
     "lively",
@@ -136,7 +136,7 @@ const interestWords: [Interest, RegExp][] = [
   ],
   [
     "Arts & culture",
-    /\b(arts?|artsy|museums?|gallery|galleries|culture|theatre|theater|history|cinema|movies?|films?|cinematic|a show|shows|concerts?|comedy|stand-up|a play|musicals?|ballet|opera|gigs?|classics|must[- ]sees?|sights|sightseeing|landmarks?|iconic|touristy|tourist|first time (?:in|visiting)|visiting toronto)(?![a-z])/,
+    /\b(arts?|artsy|museums?|gallery|galleries|culture|theatre|theater|history|cinema|movies?|films?|cinematic|a show|shows|concerts?|comedy|stand-up|a play|musicals?|ballet|opera|gigs?|classics|must[- ]sees?|sights|sightseeing|landmarks?|iconic|touristy|tourist|first time (?:in|visiting)|visiting toronto|(?:visiting )?from out of town|show (?:them|her|him|me|us) (?:around|toronto|the city)|tourists?)(?![a-z])/,
   ],
   [
     "Relaxation",
@@ -641,6 +641,24 @@ export function interpret(input: string, now: DateTime): Draft {
     draft.duration = 90;
   else if (/\b(?:team|work|office|business|client) dinner\b/.test(text))
     draft.duration = 150;
+  // Meeting for a coffee is an hour or so, not an afternoon.
+  else if (
+    /\b(?:for|grab|get|a quick|just) (?:a )?coffees?\b|\bcoffee (?:date|catch[- ]up|chat)\b|\bcatch up over coffee\b/.test(
+      text,
+    ) &&
+    !/\b(?:then|and then|after|afterwards|dinner|lunch|brunch|walk|museum|movie|shopping)\b/.test(text)
+  ) {
+    draft.duration = 90;
+    // With no time said, a coffee is soon in the day, or tomorrow morning in the evening.
+    if (!draft.startTime) {
+      let start = roundUp(local.plus({ minutes: 45 }));
+      if (start.hour < 8) start = start.set({ hour: 10, minute: 0 });
+      else if (start.hour >= 18)
+        start = start.plus({ days: 1 }).set({ hour: 10, minute: 0 });
+      draft.date = start.toISODate()!;
+      draft.startTime = start.toFormat("HH:mm");
+    }
+  }
 
   // An end time ("home by 4", "10am to 8pm", "until 9") sets the length from the start.
   const end =
