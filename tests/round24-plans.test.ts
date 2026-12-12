@@ -22,4 +22,12 @@ describe("Round 24: plans that fit the occasion", () => {
   it("'on a budget' keeps it cheap", () => {
     expect(ask("something fun for a group of 10 on a budget").budget).toBeLessThan(50);
   });
+  it("a morning outing ranks bars and breweries lower", () => {
+    const bar = gtaCatalog.find((p) => /brewery|bowl/i.test(`${p.name} ${p.category}`))!;
+    expect(score(bar, { startTime: "10:00" })).toBeLessThan(score(bar, { startTime: "19:00" }));
+  });
+  it("an escape room ranks lower for one person", () => {
+    const room = gtaCatalog.find((p) => /escape/i.test(`${p.name} ${p.category}`))!;
+    expect(score(room, { participants: 1 })).toBeLessThan(score(room, { participants: 4 }));
+  });
 });
