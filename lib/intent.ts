@@ -7,6 +7,7 @@ import {
   toLocation,
   type Area,
 } from "./areas";
+import { sunriseMinutes } from "./arc";
 import type { TasteProfile } from "./profile";
 import { PlanRequest, type Vibe, type interests } from "./schema";
 
@@ -116,7 +117,7 @@ const vibeWords: [Vibe, RegExp][] = [
 const interestWords: [Interest, RegExp][] = [
   [
     "Food & drinks",
-    /\b(dinner|lunch|brunch|breakfast|food|foodie|eat|eats|caf[eé]s?|coffee|dessert|ice cream|drinks?|cocktails?|restaurant|bakery|bite)(?![a-z])/,
+    /\b(dinner|lunch|brunch|breakfast|food|foodie|eat|eats|caf[eé]s?|coffee|dessert|ice cream|drinks?|cocktails?|restaurant|bakery|bakeries|pastry|pastries|croissants?|donuts?|doughnuts?|baked goods|bite)(?![a-z])/,
   ],
   ["Shopping", /\b(shop\w*|thrift\w*|market|boutique|vintage|mall)(?![a-z])/],
   [
@@ -221,7 +222,7 @@ export function interpret(input: string, now: DateTime): Draft {
   }
   const friends = text.match(
     new RegExp(
-      `\\b${NUM}\\s+(?:of my\\s+)?(?:friends|buddies|pals|mates|roommates)`,
+      `\\b${NUM}\\s+(?:of my\\s+)?(?:friends|buddies|pals|mates|roommates|coworkers|co-workers|colleagues|teammates|people from work)`,
     ),
   );
   if (friends) {
@@ -262,7 +263,7 @@ export function interpret(input: string, now: DateTime): Draft {
   }
   // Kids or family make it a family outing, even with a partner along ("my wife and 2 kids").
   if (
-    /\b(family|kids|children|my parents|my mom|my mum|my dad|grandparents?|grandma|grandpa|(?:little |big |younger |older )?(?:brother|sister|siblings?)|my (?:son|daughter|nephew|niece|cousins?))\b/.test(
+    /\b(family|kids|children|toddlers?|baby|babies|infant|newborn|stroller|my parents|my mom|my mum|my dad|grandparents?|grandma|grandpa|(?:little |big |younger |older )?(?:brother|sister|siblings?)|my (?:son|daughter|nephew|niece|cousins?))\b/.test(
       text,
     ) &&
     (!draft.companions || draft.companions === "partner")
@@ -278,10 +279,12 @@ export function interpret(input: string, now: DateTime): Draft {
     draft.participants ??= 3;
   // Children or teenagers along: leave out bars, unless they said it's adults only.
   if (
-    /\b(kids?|children|child|toddlers?|teens?|teenagers?|teenage|grandkids|tweens?|(?:[1-9]|1[0-7])[- ]?(?:year[- ]olds?|yr[- ]olds?|yo)|(?:they'?re|he'?s|she'?s) (?:[1-9]|1[0-7]))\b/.test(
+    /\b(kids?|children|child|toddlers?|baby|babies|infants?|teens?|teenagers?|teenage|grandkids|tweens?|(?:[1-9]|1[0-7])[- ]?(?:year[- ]olds?|yr[- ]olds?|yo)|(?:they'?re|he'?s|she'?s) (?:[1-9]|1[0-7]))\b/.test(
       text,
     ) &&
-    !/\b(?:no|without) (?:the )?kids\b|\b(?:kid|child)[- ]free\b|\badults? only\b/.test(text)
+    !/\b(?:no|without) (?:the )?kids\b|\b(?:kid|child)[- ]free\b|\badults? only\b/.test(
+      text,
+    )
   )
     draft.alcoholFree = true;
   // One child or parent named ("my 15 year old daughter"): the two of you.
@@ -354,17 +357,27 @@ export function interpret(input: string, now: DateTime): Draft {
       /\b(total|together|combined|for (?:both|us|all|the two)|all in|altogether)\b/.test(
         after,
       );
-    const people = draft.participants ?? 2;
+    // "I have $20" with nobody else named is one person's own money.
+    const mine =
+      !draft.participants &&
+      (!draft.companions || draft.companions === "solo") &&
+      /\b(?:i (?:only )?(?:have|got)|i've (?:only )?got|i can (?:only )?spend|my budget)\b/.test(
+        text,
+      ) &&
+      !/\b(?:we|us|our)\b/.test(text);
+    const people =
+      draft.companions === "solo" || mine ? 1 : (draft.participants ?? 2);
     draft.budget = {
       amount,
       // Couples usually think in totals; groups usually think per person.
-      basis: perPerson
-        ? "person"
-        : total
-          ? "total"
-          : people <= 2
+      basis:
+        perPerson || people === 1
+          ? "person"
+          : total
             ? "total"
-            : "person",
+            : people <= 2
+              ? "total"
+              : "person",
     };
   } else if (FREE_WORDS.test(text)) {
     draft.free = true;
@@ -390,6 +403,7 @@ export function interpret(input: string, now: DateTime): Draft {
   const local = now.setZone(zone);
   let day: DateTime | undefined;
   let partOfDay:
+    | "sunrise"
     | "morning"
     | "brunch"
     | "day"
@@ -436,7 +450,9 @@ export function interpret(input: string, now: DateTime): Draft {
     partOfDay ??= "evening";
   else if (/\bbrunch\b/.test(text)) partOfDay = "brunch";
   else if (/\b(afternoon|lunch)\b/.test(text)) partOfDay = "afternoon";
-  else if (/\b(morning|breakfast|sunrise)\b/.test(text)) partOfDay = "morning";
+  else if (/\b(sunrise|sun rise|sunup|dawn|first light)\b/.test(text))
+    partOfDay = "sunrise";
+  else if (/\b(morning|breakfast)\b/.test(text)) partOfDay = "morning";
   else if (/\bafter (work|school|class)\b/.test(text)) partOfDay = "afterWork";
   else if (
     /\b(family day|day out|daytime|during the day|day with|beach day|museum day)\b/.test(
@@ -447,6 +463,7 @@ export function interpret(input: string, now: DateTime): Draft {
 
   const clock = parseClock(text);
   const startHour = {
+    sunrise: 7,
     morning: 10,
     brunch: 11,
     day: 11,
@@ -459,7 +476,12 @@ export function interpret(input: string, now: DateTime): Draft {
   if (day || clock || partOfDay) {
     let start: DateTime = (day ?? local).startOf("day");
     if (clock) start = start.set({ hour: clock.h, minute: clock.min });
-    else if (partOfDay)
+    else if (partOfDay === "sunrise") {
+      // Be there a little before the sun comes up.
+      const at =
+        Math.floor((sunriseMinutes(start.toISODate()!) - 15) / 15) * 15;
+      start = start.set({ hour: Math.floor(at / 60), minute: at % 60 });
+    } else if (partOfDay)
       start = start.set({
         hour: startHour[partOfDay],
         minute: partOfDay === "evening" || partOfDay === "afterWork" ? 30 : 0,
@@ -476,8 +498,18 @@ export function interpret(input: string, now: DateTime): Draft {
       // A clock time that has passed today ("lunch at noon", said at 4 pm) means tomorrow,
       // never a quiet change of hour.
       // A meal that's over for today ("brunch", asked at 4 pm) means that meal tomorrow.
-      const over = { morning: 12, brunch: 14, lateLunch: 16 } as Record<string, number>;
-      const mealOver = !day && !clock && partOfDay && over[partOfDay] !== undefined && local.hour >= over[partOfDay];
+      const over = {
+        sunrise: 9,
+        morning: 12,
+        brunch: 14,
+        lateLunch: 16,
+      } as Record<string, number>;
+      const mealOver =
+        !day &&
+        !clock &&
+        partOfDay &&
+        over[partOfDay] !== undefined &&
+        local.hour >= over[partOfDay];
       start =
         (!day && clock) || mealOver
           ? start.plus({ days: 1 })
@@ -523,7 +555,11 @@ export function interpret(input: string, now: DateTime): Draft {
   } else if (minutesSaid) {
     draft.duration = Math.max(60, Math.min(720, Number(minutesSaid[1])));
     draft.fixedLength = true;
-  } else if (/\b(all day|full day|whole day|day trip)\b/.test(text))
+  } else if (
+    /\b(all day|full day|whole day|day trip|(?:all|whole|full|entire) (?:day|saturday|sunday|monday|tuesday|wednesday|thursday|friday|weekend day))\b/.test(
+      text,
+    )
+  )
     draft.duration = 480;
   else if (/\b(quick|short|an hour|little while)\b/.test(text))
     draft.duration = 120;
@@ -626,7 +662,10 @@ export function interpret(input: string, now: DateTime): Draft {
       /\b(?:no|not|without|never|avoid|skip|nothing with|not into|don'?t want)\s+(?:any\s+|a\s+|the\s+)?[a-z]+(?:\s+or\s+[a-z]+)*/g,
       " ",
     )
-    .replace(/\bafter (?:a|the|my|our|their) (?:concert|show|game|movie|film|gig|play|match|class)\b/g, " ");
+    .replace(
+      /\bafter (?:a|the|my|our|their) (?:concert|show|game|movie|film|gig|play|match|class)\b/g,
+      " ",
+    );
   for (const [v, re] of vibeWords) if (re.test(wanted)) draft.vibes.push(v);
   draft.vibes = draft.vibes.slice(0, 4);
   for (const [i, re] of interestWords)
@@ -679,7 +718,9 @@ export function buildRequest(
   // A number of people with nobody named ("for 6 people") is a group, not a date.
   const companions =
     draft.companions ??
-    (draft.participants && draft.participants >= 3 && (profile.companions === "partner" || profile.companions === "solo")
+    (draft.participants &&
+    draft.participants >= 3 &&
+    (profile.companions === "partner" || profile.companions === "solo")
       ? "friends"
       : draft.participants === 1
         ? "solo"

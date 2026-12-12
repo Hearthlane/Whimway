@@ -80,8 +80,18 @@ export function score(
   const wheatLed =
     glutenFree &&
     !/gluten[- ]free/.test(text) &&
-    /ramen|udon|noodle|pizza|pizzeria|pasta|italian|dumpling|bakery|bagel|pretzel|brewery|beer/.test(text);
-  const servesGlutenFree = glutenFree && /gluten[- ]free|celiac|coeliac/.test(text);
+    /ramen|udon|noodle|pizza|pizzeria|pasta|italian|dumpling|bakery|bagel|pretzel|brewery|beer/.test(
+      text,
+    );
+  const servesGlutenFree =
+    glutenFree && /gluten[- ]free|celiac|coeliac/.test(text);
+  // Halal: pork-broth ramen, izakayas and bars are a poor fit unless the place says it's halal.
+  const porkOrBarLed =
+    /halal/.test(diet) &&
+    !/halal/.test(text) &&
+    /ramen|tonkotsu|pork|izakaya|charcuterie|bbq|barbecue|smokehouse|brewery|pub|beer|wine bar|cocktail|bar\b/.test(
+      text,
+    );
   const taste = Math.max(
     -3,
     Math.min(
@@ -104,7 +114,7 @@ export function score(
     taste * 0.15 +
     vibeFit(p, request?.vibes ?? []) * 0.2 +
     (serves || servesGlutenFree ? 0.8 : 0) -
-    (meatLed || wheatLed ? 0.8 : 0) -
+    (meatLed || wheatLed || porkOrBarLed ? 0.8 : 0) -
     (overBudget ? 0.4 : 0)
   );
 }

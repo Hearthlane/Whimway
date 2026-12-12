@@ -57,14 +57,18 @@ export function TextScaleProvider({ scale, children }: { scale: "default" | "lar
   return <TextScale.Provider value={scaleOf(scale)}>{children}</TextScale.Provider>;
 }
 export const useTextScale = () => useContext(TextScale);
-export function T({ v = "body", style, tone, ...rest }: TextProps & { v?: Variant; tone?: string; style?: StyleProp<TextStyle> }) {
+// The system text size multiplies our own Larger text setting, so cap the two together at 2x.
+// Past that, lines and cards stop fitting on a phone. A caller can still set its own cap.
+const MAX_COMBINED_SCALE = 2;
+export function T({ v = "body", style, tone, maxFontSizeMultiplier, ...rest }: TextProps & { v?: Variant; tone?: string; style?: StyleProp<TextStyle> }) {
   const textScale = useContext(TextScale);
   const flat = StyleSheet.flatten([type[v] as TextStyle, style]) ?? {};
   const scaled =
     textScale === 1
       ? undefined
       : { fontSize: (flat.fontSize ?? 16) * textScale, lineHeight: flat.lineHeight ? flat.lineHeight * textScale : undefined };
-  return <Text {...rest} style={[type[v] as TextStyle, { color: tone ?? color.ink }, style, scaled]} />;
+  const cap = maxFontSizeMultiplier ?? Math.max(1, MAX_COMBINED_SCALE / textScale);
+  return <Text {...rest} maxFontSizeMultiplier={cap} style={[type[v] as TextStyle, { color: tone ?? color.ink }, style, scaled]} />;
 }
 
 export function tap(kind: "light" | "success" | "select" = "light") {

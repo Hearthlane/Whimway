@@ -168,5 +168,5 @@ const s = StyleSheet.create({
   emptyIcon: { width: 60, height: 60, borderRadius: 30, backgroundColor: color.mintTint, alignItems: "center", justifyContent: "center" },
   open: { flex: 1, flexDirection: "row", alignItems: "center", gap: space.md },
   card: { flexDirection: "row", alignItems: "center", gap: space.md, padding: space.md, borderRadius: radius.lg, backgroundColor: color.paper, borderWidth: 1, borderColor: color.line },
-  date: { width: 56, height: 64, borderRadius: radius.md, backgroundColor: color.canvas, alignItems: "center", justifyContent: "center" },
+  date: { minWidth: 56, minHeight: 64, paddingHorizontal: 6, paddingVertical: 4, borderRadius: radius.md, backgroundColor: color.canvas, alignItems: "center", justifyContent: "center" },
 });
