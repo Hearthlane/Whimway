@@ -71,10 +71,32 @@ export const areas: Area[] = [
     ...toronto,
   },
   {
+    key: "midtown",
+    name: "Midtown (Yonge & Eglinton)",
+    center: { lat: 43.7066, lng: -79.3984 },
+    aliases: [
+      "midtown",
+      "yonge and eglinton",
+      "yonge & eglinton",
+      "yonge eglinton",
+      "yonge-eglinton",
+      "davisville",
+      "summerhill",
+    ],
+    ...toronto,
+  },
+  {
     key: "leslieville",
     name: "Leslieville & Riverside",
     center: { lat: 43.662, lng: -79.34 },
     aliases: ["leslieville", "riverside", "east end", "danforth"],
+    ...toronto,
+  },
+  {
+    key: "beaches",
+    name: "The Beaches",
+    center: { lat: 43.6716, lng: -79.2964 },
+    aliases: ["the beaches", "the beach neighbourhood", "woodbine beach", "kew gardens", "queen east"],
     ...toronto,
   },
   {
@@ -182,6 +204,50 @@ export function findArea(text: string) {
       )
         best = { area, length: alias.length };
   return best?.area;
+}
+
+/** Where each area is named in the text, first mention first, one entry per area. */
+function mentions(text: string) {
+  const lower = ` ${text.toLowerCase()} `;
+  const found: { area: Area; at: number; end: number }[] = [];
+  for (const area of areas)
+    for (const alias of area.aliases) {
+      const m = new RegExp(`[^a-z]${alias.replace(/[.&]/g, "\\$&")}[^a-z]`).exec(lower);
+      if (m) found.push({ area, at: m.index, end: m.index + m[0].length });
+    }
+  // A longer name wins where two overlap ("north york" over "york").
+  found.sort((a, b) => a.at - b.at || b.end - a.end);
+  const kept: typeof found = [];
+  for (const f of found)
+    if (!kept.some((k) => f.at < k.end && k.at < f.end || k.area.key === f.area.key))
+      kept.push(f);
+  return kept;
+}
+
+/**
+ * "Halfway between Yonge and Eglinton and the Beaches": a meeting point in the middle of
+ * the two areas named, so neither person travels much further than the other.
+ */
+export function findMidpoint(text: string): Area | undefined {
+  const lower = text.toLowerCase();
+  if (!/\b(?:halfway|half way|half-way|midway|meet in the middle|in the middle|middle ground|middle point|midpoint)\b/.test(lower))
+    return undefined;
+  const between = lower.match(/\bbetween\b([^.;!?]+)/);
+  if (!between) return undefined;
+  const [a, b] = mentions(between[1]);
+  if (!a || !b) return undefined;
+  return {
+    key: `between-${a.area.key}-${b.area.key}`,
+    name: `Halfway between ${a.area.name} and ${b.area.name}`,
+    city: a.area.city,
+    center: {
+      lat: Math.round(((a.area.center.lat + b.area.center.lat) / 2) * 1e5) / 1e5,
+      lng: Math.round(((a.area.center.lng + b.area.center.lng) / 2) * 1e5) / 1e5,
+    },
+    aliases: [],
+    timezone: a.area.timezone,
+    currency: a.area.currency,
+  };
 }
 
 export function toLocation(area: Area): Location {

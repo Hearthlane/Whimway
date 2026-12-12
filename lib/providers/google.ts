@@ -354,7 +354,10 @@ export class GooglePlaces implements PlacesProvider {
       call(
         "places:searchText",
         {
-          textQuery: `${q} near ${req.location.name}`,
+          // A meeting point ("Halfway between …") isn't a name Google knows; the circle places it.
+          textQuery: /^halfway /i.test(req.location.name)
+            ? q
+            : `${q} near ${req.location.name}`,
           maxResultCount: 12,
           locationBias: {
             circle: {

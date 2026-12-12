@@ -444,7 +444,7 @@ export default function PlanScreen() {
           </View>
           <Animated.View entering={FadeInDown.duration(240)}>
             <T v="eyebrow" tone={color.mint} style={{ marginTop: space.lg }}>
-              {start.isValid ? start.toFormat("cccc d LLLL") : plan.request.date} in {plan.request.location.name}
+              {start.isValid ? start.toFormat("cccc d LLLL") : plan.request.date}{/^halfway /i.test(plan.request.location.name) ? `, ${plan.request.location.name.replace(/^H/, "h")}` : ` in ${plan.request.location.name}`}
             </T>
             <T v="hero" tone={color.paper} style={{ marginTop: space.sm }} testID="plan-title" accessibilityRole="header">
               {plan.title}
