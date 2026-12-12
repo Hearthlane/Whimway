@@ -314,7 +314,11 @@ export default function PlanScreen() {
   const addToCalendar = () => {
     const e = plan ? store.plans[plan.id] : undefined;
     if (!plan || !e) return;
-    void saveFile(`${e.meta.title.replace(/[^\w]+/g, "-").toLowerCase() || "plan"}.ics`, "text/calendar", planToIcs(plan.id, e)).catch(() => undefined);
+    saveFile(`${e.meta.title.replace(/[^\w]+/g, "-").toLowerCase() || "plan"}.ics`, "text/calendar", planToIcs(plan.id, e))
+      .then(() => {
+        if (Platform.OS === "web") setToast({ text: "Calendar file downloaded. Open it to add each stop." });
+      })
+      .catch(() => setToast({ text: "Couldn’t make the calendar file. Try again." }));
   };
 
   const share = async () => {
@@ -345,13 +349,20 @@ export default function PlanScreen() {
   };
 
   const go = () => {
-    if (!plan) return;
-    const url = navigationUrl(plan) ?? (plan.stops[0] ? (plan.demo ? plan.stops[0].place.mapsUrl : undefined) : undefined);
-    const first = plan.stops[0];
-    const fallback = first ? `https://www.google.com/maps/dir/?api=1&destination=${first.place.point.lat},${first.place.point.lng}&destination_place_id=${first.placeId}&travelmode=${plan.request.mode === "TRANSIT" ? "transit" : plan.request.mode === "WALK" ? "walking" : "driving"}` : undefined;
-    const target = url ?? fallback;
-    if (!target) return;
-    store.track("navigation_opened", { scope: url ? "route" : "first-stop" });
+    if (!plan || !plan.stops.length) return;
+    if (plan.demo) {
+      store.track("navigation_opened", { scope: "first-stop" });
+      void Linking.openURL(plan.stops[0].place.mapsUrl);
+      return;
+    }
+    // Once the outing has started, head for the stop still ahead, from wherever they are now.
+    const now = DateTime.now();
+    const underway = DateTime.fromISO(plan.stops[0].arrival) <= now;
+    const next = plan.stops.find((st) => DateTime.fromISO(st.departure) > now);
+    const route = underway ? undefined : navigationUrl(plan);
+    const stop = next ?? plan.stops[0];
+    const target = route ?? stopDirectionsUrl({ point: stop.place.point, placeId: stop.placeId }, plan.request.mode, underway ? undefined : plan.request.start);
+    store.track("navigation_opened", { scope: route ? "route" : underway ? "next-stop" : "first-stop" });
     void Linking.openURL(target);
   };
 

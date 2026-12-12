@@ -198,7 +198,7 @@ export class ClaudeRecommender implements RecommendationProvider {
     if (!stops.length)
       throw new AppError(
         "INVALID_AI_OUTPUT",
-        "The AI planner chose a place that wasn't offered. No plan was saved.",
+        "The AI planner chose a place that wasn’t offered. No plan was saved.",
         502,
       );
     return Selection.parse({

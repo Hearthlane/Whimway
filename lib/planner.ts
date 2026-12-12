@@ -842,7 +842,7 @@ export class Planner {
       if (!op.mealAt && op.order?.every((v, i) => v === i))
         throw new AppError(
           "NOTHING_TO_CHANGE",
-          op.summary || "That's already the order.",
+          op.summary || "That’s already the order.",
           422,
         );
       let order = op.order ?? spec.stops.map((_, i) => i);
@@ -929,8 +929,8 @@ export class Planner {
         op.action.startsWith("Make it cheaper")
           ? "Nothing cheaper that fits is open at that time, so your plan is unchanged."
           : op.kind === "add"
-            ? "I couldn't find another place that's open then and fits around your stops, so your plan is unchanged. Try a different kind of stop, or start earlier."
-            : "I couldn't find a different place that's open then and fits, so your plan is unchanged. Try describing another kind of place.",
+            ? "I couldn’t find another place that’s open then and fits around your stops, so your plan is unchanged. Try a different kind of stop, or start earlier."
+            : "I couldn’t find a different place that’s open then and fits, so your plan is unchanged. Try describing another kind of place.",
         422,
       );
     return {
