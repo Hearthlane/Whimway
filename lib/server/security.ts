@@ -36,7 +36,7 @@ export async function rateLimit(
     kind === "generate"
       ? limit(
           userId ? "DAILY_MEMBER_GENERATIONS" : "DAILY_GUEST_GENERATIONS",
-          userId ? 12 : 3,
+          userId ? 20 : 10,
         )
       : kind === "remix"
         ? limit("DAILY_REMIX_LIMIT", 15)

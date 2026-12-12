@@ -57,6 +57,10 @@ export function score(
     (/vegan/.test(diet) && /vegan|plant[- ]based/.test(text)) ||
     (/vegetarian/.test(diet) && /vegetarian|vegan|plant[- ]based|indian|falafel/.test(text)) ||
     (/halal/.test(diet) && /halal|middle_eastern|middle eastern|lebanese|turkish|afghan|pakistani|somali|shawarma|persian/.test(text));
+  // A vegetarian or vegan group is poorly served by a steakhouse or a wing bar, even if it has one salad.
+  const meatLed =
+    /vegetarian|vegan/.test(diet) &&
+    /steak|bbq|barbecue|smokehouse|burger|wings|fried chicken|rotisserie|charcuterie|seafood|oyster|fish|tonkotsu|butcher|korean bbq/.test(text);
   const taste = Math.max(
     -3,
     Math.min(
@@ -79,6 +83,7 @@ export function score(
     taste * 0.15 +
     vibeFit(p, request?.vibes ?? []) * 0.2 +
     (serves ? 0.8 : 0) -
+    (meatLed ? 0.8 : 0) -
     (overBudget ? 0.4 : 0)
   );
 }
@@ -1031,7 +1036,7 @@ export class Planner {
     const picked = request.anchorPlaceIds.length > 0;
     // Three ways to spend the same time the person asked for: fewer longer stops, a balance,
     // or more packed in. None of them stretches the outing past what was asked.
-    const shapes = [
+    const allShapes = [
       {
         key: "simple",
         label: picked ? "Just your picks" : "Easy pace",
@@ -1048,12 +1053,21 @@ export class Planner {
         pace: "packed" as const,
       },
     ];
+    // A calm ask should not come back with a packed option, nor a "pack it in" ask with
+    // an easy one: offer the two shapes nearest the pace they asked for.
+    const shapes = allShapes.filter((s) =>
+      request.pace === "relaxed"
+        ? s.pace !== "packed"
+        : request.pace === "packed"
+          ? s.pace !== "relaxed"
+          : true,
+    );
     const blurbFor = (plan: Itinerary) => {
       const n = plan.stops.length;
       const mins = plan.totalMinutes;
       const length = mins >= 60 ? `${Math.floor(mins / 60)}h${mins % 60 ? ` ${mins % 60}m` : ""}` : `${mins} min`;
       const over = mins - base.duration;
-      return `${n} stops over about ${length}${over >= 30 ? `, about ${Math.round(over / 30) / 2}h longer than you said` : ""}.`;
+      return `${n} ${n === 1 ? "stop" : "stops"} over about ${length}${over >= 30 ? `, about ${Math.round(over / 30) / 2}h longer than you said` : ""}.`;
     };
     const out: {
       key: string;
@@ -1150,7 +1164,10 @@ export class Planner {
         if (!out.length && shape === shapes[shapes.length - 1]) throw e;
       }
     }
-    return out;
+    // A single stop is not much of an outing to choose. Drop it when a fuller option
+    // exists, unless it is just the place the person picked.
+    const full = out.filter((o) => o.plan.stops.length > 1 || picked);
+    return full.length ? full : out;
   }
   async hydrate(spec: PlanSpec): Promise<Itinerary> {
     let hydrated = spec;

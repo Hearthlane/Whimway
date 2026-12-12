@@ -35,7 +35,7 @@ addresses wherever this guide says `API_ADDRESS` and `APP_ADDRESS`.
    | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | `sb_publishable_7iDjquzMnUJ6K4x6YGs8YQ_S4MFgTwP` |
    | `WHIMWAY_PROXY_SECRET` | your shared secret |
    | `APP_ORIGIN` | `APP_ADDRESS` (fill in after step 2, then redeploy) |
-   | `DAILY_GUEST_GENERATIONS` | `20` (plans per person per day while you test; the default is 3) |
+   | `DAILY_GUEST_GENERATIONS` | `20` (plans per person per day while you test; the default is 10) |
 
 4. **Deploy.** Then: project → **Storage → Create / Connect Database → Upstash (Redis)**, free plan, connect it to `whimway-api`. This adds the Redis settings automatically. Production refuses to plan without it, because it protects your keys from overuse.
 5. **Redeploy** (Deployments → ⋯ → Redeploy) so it picks up Redis.
