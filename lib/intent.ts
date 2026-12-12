@@ -36,6 +36,10 @@ export type Draft = {
   occasion?: "birthday" | "anniversary" | "first date";
   /** How long or when to finish was said outright. */
   fixedLength?: boolean;
+  /** How full it should feel, when the words say ("calm", "no rush", "pack it in"). */
+  pace?: PlanRequest["pace"];
+  /** Said it should cost nothing ("free things to do"): a hard limit, not a mood. */
+  free?: boolean;
   /** Said they don't drink or don't want bars ("sober", "no bars", "halal"). */
   alcoholFree?: boolean;
   /** Food needs stated in the words ("vegetarian", "halal"), passed to the planner. */
@@ -118,13 +122,13 @@ const interestWords: [Interest, RegExp][] = [
   ],
   [
     "Outdoors",
-    /\b(outdoor\w*|park|nature|hike|hiking|trail|waterfront|beach|picnic|garden|sunset)(?![a-z])/,
+    /\b(outdoor\w*|park|nature|hike|hiking|trail|waterfront|beach|picnic|garden|sunset|a walk|stroll\w*|walk around)(?![a-z])/,
   ],
   [
     "Arts & culture",
     /\b(arts?|artsy|museum|gallery|galleries|culture|theatre|theater|history|cinema|movie|film|cinematic)(?![a-z])/,
   ],
-  ["Relaxation", /\b(relax\w*|spa|chill|cozy|cosy|calm|tea)(?![a-z])/],
+  ["Relaxation", /\b(relax\w*|spa|chill|cozy|cosy|calm|tea|quiet|read|reading|books?|bookstores?|bookshops?|library)(?![a-z])/],
   [
     "Nightlife",
     /\b(bar|bars|drinks|cocktails?|club|nightlife|late night|night out|live music|jazz|party)(?![a-z])/,
@@ -282,8 +286,10 @@ export function interpret(input: string, now: DateTime): Draft {
             ? "total"
             : "person",
     };
+  } else if (FREE_WORDS.test(text)) {
+    draft.free = true;
   } else if (
-    /\b(cheap|broke|free|budget[- ]friendly|low[- ]cost|inexpensive|frugal)\b/.test(
+    /\b(cheap|broke|budget[- ]friendly|low[- ]cost|inexpensive|frugal)\b/.test(
       text,
     )
   ) {
@@ -295,6 +301,9 @@ export function interpret(input: string, now: DateTime): Draft {
   ) {
     draft.budgetLevel = "high";
   }
+
+  if (RELAXED_WORDS.test(text)) draft.pace = "relaxed";
+  else if (PACKED_WORDS.test(text)) draft.pace = "packed";
 
   // When
   const zone = now.zoneName ?? "America/Toronto";
@@ -398,7 +407,25 @@ export function interpret(input: string, now: DateTime): Draft {
     text.match(/\b(?:home|back|done|finished|finish|wrap up|wrapped up)\s+(?:by|before|around)\s+(\d{1,2})(?::(\d{2}))?\s*(am|pm|a\.m\.|p\.m\.)?/) ??
     text.match(/\d\s*(?:am|pm)?\s*(?:to|-|–|until|till|til)\s*(\d{1,2})(?::(\d{2}))?\s*(am|pm|a\.m\.|p\.m\.)/) ??
     text.match(/\b(?:until|till|til)\s+(\d{1,2})(?::(\d{2}))?\s*(am|pm|a\.m\.|p\.m\.)?/);
-  if (end && draft.startTime) {
+  if (end && !draft.startTime) {
+    // "Home by 4" with no start: finish then, starting about three hours before (or soon).
+    let eh = Number(end[1]) % 12;
+    const suffix = end[3];
+    if (suffix?.startsWith("p")) eh += 12;
+    else if (!suffix && eh < 8) eh += 12;
+    const base = day ?? local;
+    let finish = base.startOf("day").set({ hour: eh, minute: Number(end[2] ?? 0) });
+    if (!day && finish <= local.plus({ minutes: 105 })) finish = finish.plus({ days: 1 });
+    let begin = finish.minus({ minutes: draft.duration ?? 180 });
+    const soonest = roundUp(local.plus({ minutes: 45 }));
+    if (begin < soonest) begin = soonest;
+    if (finish.diff(begin, "minutes").minutes >= 60) {
+      draft.date = begin.toISODate()!;
+      draft.startTime = begin.toFormat("HH:mm");
+      draft.duration = Math.round(finish.diff(begin, "minutes").minutes);
+      draft.fixedLength = true;
+    }
+  } else if (end && draft.startTime) {
     const [sh, sm] = draft.startTime.split(":").map(Number);
     let eh = Number(end[1]) % 12;
     const suffix = end[3];
@@ -469,6 +496,12 @@ export function interpret(input: string, now: DateTime): Draft {
 }
 
 const budgetLevels = { low: 0.5, high: 2 };
+/** "Free" as a price ("free things to do", "costs nothing"), never "gluten-free" or "I'm free Saturday". */
+const FREE_WORDS =
+  /(?:^|[^\w-])(?:for free|free (?:things|stuff|activities|activity|events?|fun|date|ideas?|outing|plans?|day|night|afternoon|evening|options?)|things to do for free|(?:costs?|spend|spending|pay|paying) nothing|no money|zero budget|\$0(?![\d.]))(?![\w-])/;
+/** How full the outing should feel, when the words say so. */
+const RELAXED_WORDS = /\b(calm|quiet|slow|no rush|unrushed|relaxed|relaxing|low[- ]key|laid[- ]back|lazy|easy[- ]going|take it easy|not too much)\b/;
+const PACKED_WORDS = /\b(packed|pack it in|as much as (?:we|i) can|lots of stops|busy day|cram|jam[- ]packed|action[- ]packed)\b/;
 
 /**
  * Merge the interpreted draft with the taste profile into a complete, validated
@@ -526,7 +559,9 @@ export function buildRequest(
   }
   const perPersonDefault =
     profile.budget * (draft.budgetLevel ? budgetLevels[draft.budgetLevel] : 1);
-  const budget = draft.budget
+  const budget = draft.free
+    ? 0
+    : draft.budget
     ? draft.budget.basis === "total"
       ? Math.round((draft.budget.amount / participants) * 100) / 100
       : draft.budget.amount
@@ -589,11 +624,11 @@ export function buildRequest(
     fixedLength: draft.fixedLength ?? false,
     budget,
     budgetBasis: draft.budget?.basis ?? "person",
-    hardBudget: false,
+    hardBudget: Boolean(draft.free),
     participants,
     mode,
     indoorOnly: draft.indoorOnly ?? false,
-    pace: profile.pace,
+    pace: draft.pace ?? profile.pace,
     alcoholFree,
     affinity: profile.affinity,
     excludedPlaceIds: [

@@ -1074,6 +1074,22 @@ function relevance(
     s += 1;
   if (req.interests.includes("Nightlife") && /bar|brewery|cocktail/.test(t))
     s += 1;
+  if (
+    req.interests.includes("Relaxation") &&
+    /caf[eé]|coffee|garden|conservatory|park|library|book|spa|tea/.test(t)
+  )
+    s += 1.5;
+  // "Hidden gems" should not lead with the city's best-known sights.
+  if (req.interests.includes("Hidden gems")) {
+    if (/city square|landmark|tower|tourist/.test(t)) s -= 3;
+    if (/alley|lane|mural|tiny|small|secret|hidden|local/.test(`${t} ${note?.date ?? ""}`.toLowerCase())) s += 1.5;
+  }
+  // Something named in the ask ("coffee", "a walk", "tacos") comes before the rest.
+  const asked = req.prompt.toLowerCase();
+  if (/coffee|caf[eé]/.test(asked) && /caf[eé]|coffee/.test(t)) s += 2.5;
+  if (/\bwalk|stroll|wander/.test(asked) && vibeTypes.outdoorsy.test(t)) s += 1.5;
+  if (/\b(vegetarian|vegan)\b/i.test(req.dietary ?? "") && /steak|bbq|barbecue|smokehouse|burger|wings|fried chicken|rotisserie|charcuterie|seafood|oyster|fish|ramen|grill/.test(t))
+    s -= 3;
   // Prefer places close to the centre of the chosen area (or to kept stops on "less walking").
   s -= distance(p.point, near ?? req.area.center) / (near ? 500 : 1500);
   return s;
@@ -1173,9 +1189,13 @@ export function demoSelect(
           : p.price.high;
   // Evening outings of 3h+ reserve budget for one proper meal before anything else.
   // Outings that span a mealtime get a proper meal; a long day gets lunch and dinner.
+  // "Coffee then a walk" names its food: no proper meal unless they ask for one.
+  const snackOnly =
+    /coffee|caf[eé]|dessert|ice cream|drinks?\b/.test(req.prompt.toLowerCase()) &&
+    !/lunch|dinner|brunch|breakfast|\beat\b|meal|food/.test(req.prompt.toLowerCase());
   const mealTarget = previousStops?.length
     ? Math.max(meals, 1)
-    : Math.max(meals, mealsFor(req));
+    : Math.max(meals, snackOnly ? 0 : mealsFor(req));
   while (!previousStops?.length && meals < mealTarget) {
     const fits = (p: CandidatePlace, share: number) =>
       isMeal(p) &&
@@ -1240,8 +1260,9 @@ export function demoSelect(
   // A daytime plan isn't a "night" (or a dinner, or candlelight).
   const daytime = pool0.filter((t) => !/night|dinner|candlelight/i.test(t));
   const options = evening17 ? pool0 : daytime.length ? daytime : titles.chill;
-  // Different stops get different titles, so a set of options doesn't all share one name.
-  const seed = fresh.reduce((n, p) => n + p.id.charCodeAt(p.id.length - 1), 0);
+  // The options in one set differ by pace, so each pace takes its own title and two
+  // options never share a name.
+  const seed = { relaxed: 0, balanced: 1, packed: 2 }[req.pace] ?? 0;
   const title =
     options[(req.date.charCodeAt(9) + req.participants + seed) % options.length];
   const who = {
@@ -1253,7 +1274,19 @@ export function demoSelect(
   const group = req.companions === "friends" || req.companions === "family";
   const reason = (p: CandidatePlace) => {
     const note = voice[p.id.replace(/^gta-/, "")];
-    if (note) return (group ? note.crew : note.date).slice(0, 240);
+    if (note) {
+      const line = group ? note.crew : note.date;
+      // The date lines speak to two people; a solo outing gets them for one.
+      const own =
+        req.companions === "solo"
+          ? line
+              .replace(/\b(Y|y)ou’ll both\b/g, "$1ou’ll")
+              .replace(/\b(Y|y)ou both\b/g, "$1ou")
+              .replace(/\bthe two of you\b/gi, "you")
+              .replace(/,? then you play each other/, "")
+          : line;
+      return own.slice(0, 240);
+    }
     const fit = req.vibes.find((v) => vibeTypes[v]?.test(text(p)));
     return `${p.category[0].toUpperCase()}${p.category.slice(1)} that gives ${who} something to do together${fit ? `, and it suits a ${fit} mood` : ""}.`;
   };

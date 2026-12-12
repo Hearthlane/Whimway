@@ -117,7 +117,7 @@ export const voice: Record<string, Note> = {
   },
   sansotei: {
     vibes: ["cozy", "foodie"],
-    date: "A small ramen counter with rich tonkotsu broth. In and out in forty minutes, and you’ll both be warm.",
+    date: "A small ramen counter with rich, warming bowls. Quick, filling and good value.",
     crew: "Quick, filling bowls of ramen. Good when you want to eat well and keep moving.",
   },
   "buk-chang-dong": {
@@ -208,7 +208,7 @@ export const voice: Record<string, Note> = {
   dineen: {
     vibes: ["cozy", "chill"],
     date: "Good coffee in a grand old building with a tiled floor. A calm, good-looking place to slow down for half an hour.",
-    crew: "A handsome old café for a first coffee while everyone arrives.",
+    crew: "A handsome old café where everyone can grab a coffee and catch up.",
   },
   ago: {
     vibes: ["artsy", "cinematic", "chill"],
