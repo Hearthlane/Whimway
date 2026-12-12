@@ -53,7 +53,7 @@ export { isOutdoor };
 export function score(
   p: CandidatePlace,
   request?: Partial<
-    Pick<PlanRequest, "affinity" | "vibes" | "budget" | "dietary">
+    Pick<PlanRequest, "affinity" | "vibes" | "budget" | "dietary" | "startTime" | "participants">
   >,
   crowd: CrowdSignals = {},
 ) {
@@ -121,9 +121,25 @@ export function score(
           ? 0.3
           : 0
       : 0;
+  // A morning outing doesn't lead with a bar, a brewery or a bowling-and-pitchers hall.
+  const morningBar =
+    request?.startTime !== undefined &&
+    request.startTime < "12:00" &&
+    isBarLike(p) &&
+    !isEatery(p)
+      ? -0.8
+      : 0;
+  // Escape rooms, laser tag and karaoke are made for a group, not one person on their own.
+  const groupOnly =
+    request?.participants === 1 &&
+    /escape room|escape_room|laser tag|karaoke|paintball/.test(text)
+      ? -0.8
+      : 0;
   // Community sentiment nudges (±0.3 max); it never overrides constraints or the user's own taste.
   return (
+    groupOnly +
     splurge +
+    morningBar +
     quality(p) +
     crowdFor(p, crowd) * 0.3 +
     taste * 0.15 +
