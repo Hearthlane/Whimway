@@ -1028,8 +1028,12 @@ const vibeTypes: Record<string, RegExp> = {
 };
 // A meal is a venue whose primary purpose is eating (not a mall that happens to have a food court).
 const isMeal = (p: CandidatePlace) =>
-  /restaurant|brunch|food court|steak ?house|diner|bistro|brewpub|gastropub|hot pot/.test(p.category) ||
-  /restaurant|food_court|steak_house|diner|bistro|brewpub|gastropub/.test(p.types[0] ?? "");
+  /restaurant|brunch|food court|steak ?house|diner|bistro|brewpub|gastropub|hot pot/.test(
+    p.category,
+  ) ||
+  /restaurant|food_court|steak_house|diner|bistro|brewpub|gastropub/.test(
+    p.types[0] ?? "",
+  );
 const isSweetOrDrink = (p: CandidatePlace) =>
   /dessert|ice_cream|bar|brewery|wine|cocktail|cafe|bakery/.test(
     p.types.join(" "),
@@ -1082,13 +1086,32 @@ function relevance(
   // "Hidden gems" should not lead with the city's best-known sights.
   if (req.interests.includes("Hidden gems")) {
     if (/city square|landmark|tower|tourist/.test(t)) s -= 3;
-    if (/alley|lane|mural|tiny|small|secret|hidden|local/.test(`${t} ${note?.date ?? ""}`.toLowerCase())) s += 1.5;
+    if (
+      /alley|lane|mural|tiny|small|secret|hidden|local/.test(
+        `${t} ${note?.date ?? ""}`.toLowerCase(),
+      )
+    )
+      s += 1.5;
   }
   // Something named in the ask ("coffee", "a walk", "tacos") comes before the rest.
   const asked = req.prompt.toLowerCase();
   if (/coffee|caf[eé]/.test(asked) && /caf[eé]|coffee/.test(t)) s += 2.5;
-  if (/\bwalk|stroll|wander/.test(asked) && vibeTypes.outdoorsy.test(t)) s += 1.5;
-  if (/\b(vegetarian|vegan)\b/i.test(req.dietary ?? "") && /steak|bbq|barbecue|smokehouse|burger|wings|fried chicken|rotisserie|charcuterie|seafood|oyster|fish|ramen|grill/.test(t))
+  if (/\bwalk|stroll|wander/.test(asked) && vibeTypes.outdoorsy.test(t))
+    s += 1.5;
+  if (/\b(movie|film|cinema)s?\b/.test(asked) && /movie_theater|cinema/.test(t))
+    s += 3;
+  if (
+    /\b(concert|gig|live music)s?\b/.test(asked) &&
+    /concert|music|live/.test(t)
+  )
+    s += 2;
+  if (/\b(comedy|stand-?up)\b/.test(asked) && /comedy/.test(t)) s += 3;
+  if (
+    /\b(vegetarian|vegan)\b/i.test(req.dietary ?? "") &&
+    /steak|bbq|barbecue|smokehouse|burger|wings|fried chicken|rotisserie|charcuterie|seafood|oyster|fish|ramen|grill/.test(
+      t,
+    )
+  )
     s -= 3;
   // Prefer places close to the centre of the chosen area (or to kept stops on "less walking").
   s -= distance(p.point, near ?? req.area.center) / (near ? 500 : 1500);
@@ -1190,9 +1213,18 @@ export function demoSelect(
   // Evening outings of 3h+ reserve budget for one proper meal before anything else.
   // Outings that span a mealtime get a proper meal; a long day gets lunch and dinner.
   // "Coffee then a walk" names its food: no proper meal unless they ask for one.
+  // So does a short outing built around one thing ("a movie after work"): a meal would
+  // take the time the film needs.
+  const said = req.prompt.toLowerCase();
+  const mealSaid =
+    /lunch|dinner|brunch|breakfast|\beat\b|meal|food|hungry/.test(said);
   const snackOnly =
-    /coffee|caf[eé]|dessert|ice cream|drinks?\b/.test(req.prompt.toLowerCase()) &&
-    !/lunch|dinner|brunch|breakfast|\beat\b|meal|food/.test(req.prompt.toLowerCase());
+    !mealSaid &&
+    (/coffee|caf[eé]|dessert|ice cream|drinks?\b/.test(said) ||
+      (req.duration < 150 &&
+        /movie|film|cinema|show|concert|play\b|musical|museum|gallery|bowling|escape room|arcade/.test(
+          said,
+        )));
   const mealTarget = previousStops?.length
     ? Math.max(meals, 1)
     : Math.max(meals, snackOnly ? 0 : mealsFor(req));
@@ -1225,6 +1257,17 @@ export function demoSelect(
     )
       continue;
     if (isMeal(p) && meals >= mealTarget) continue; // meals only at mealtimes
+    // A film or a show takes two hours. In a short outing it would be the whole plan, so
+    // only add one when they asked for it.
+    if (
+      req.duration < 150 &&
+      /movie_theater|cinema|performing_arts|theater/.test(p.types.join(" ")) &&
+      !asked(p) &&
+      !/movie|film|cinema|show|theat|play|concert|musical/.test(
+        req.prompt.toLowerCase(),
+      )
+    )
+      continue;
     // A park or walk only while it's light, unless they asked for the outdoors.
     if (allDark && isNature(p) && !req.vibes.includes("outdoorsy")) continue;
     if (
@@ -1254,7 +1297,9 @@ export function demoSelect(
   const fresh = chosen.sort((a, b) => rank(a) - rank(b));
   // "Romantic" titles ("Just the Two of Us") only suit a date.
   const vibe =
-    req.vibes.find((v) => v !== "romantic" || (req.companions ?? "partner") === "partner") ?? "chill";
+    req.vibes.find(
+      (v) => v !== "romantic" || (req.companions ?? "partner") === "partner",
+    ) ?? "chill";
   const evening17 = Number(req.startTime.slice(0, 2)) >= 17;
   const pool0 = titles[vibe] ?? titles.chill;
   // A daytime plan isn't a "night" (or a dinner, or candlelight).
@@ -1264,7 +1309,9 @@ export function demoSelect(
   // options never share a name.
   const seed = { relaxed: 0, balanced: 1, packed: 2 }[req.pace] ?? 0;
   const title =
-    options[(req.date.charCodeAt(9) + req.participants + seed) % options.length];
+    options[
+      (req.date.charCodeAt(9) + req.participants + seed) % options.length
+    ];
   const who = {
     partner: "the two of you",
     friends: "your crew",
@@ -1294,10 +1341,10 @@ export function demoSelect(
     /movie_theater|cinema|performing_arts|theater/.test(p.types.join(" "))
       ? 120
       : isMeal(p)
-      ? 75
-      : /museum|gallery|aquarium|castle|amusement|island/.test(text(p))
-        ? 90
-        : 50;
+        ? 75
+        : /museum|gallery|aquarium|castle|amusement|island/.test(text(p))
+          ? 90
+          : 50;
   // Keep previous order for kept stops; new stops fill the original gaps, then any remainder.
   const fresh2 = [...fresh];
   const ordered: Selection["stops"] = previousStops?.length
@@ -1358,7 +1405,10 @@ export function demoSelect(
           // A replacement is no more of the same: not a second escape room next to the first.
           !ordered.some((o, j) => {
             const other = byId.get(o.placeId)!;
-            return j !== i && (other.category === p.category || sameActivity(other, p));
+            return (
+              j !== i &&
+              (other.category === p.category || sameActivity(other, p))
+            );
           }),
       );
       if (alt) {

@@ -40,13 +40,21 @@ export function costTotal(places: CandidatePlace[]) {
   };
 }
 import { isBarLike, isOutdoor, notAnOuting, vibeFit } from "./planner-filters";
-import { arrange, fitMinutes, kindOfPlace, shapeSummary, stopsFor } from "./arc";
+import {
+  arrange,
+  fitMinutes,
+  kindOfPlace,
+  shapeSummary,
+  stopsFor,
+} from "./arc";
 import { crowdFor, type CrowdSignals } from "./crowd";
 export { isOutdoor };
 /** Review-weighted quality nudged by the user's learned category affinity. */
 export function score(
   p: CandidatePlace,
-  request?: Partial<Pick<PlanRequest, "affinity" | "vibes" | "budget" | "dietary">>,
+  request?: Partial<
+    Pick<PlanRequest, "affinity" | "vibes" | "budget" | "dietary">
+  >,
   crowd: CrowdSignals = {},
 ) {
   const affinity = request?.affinity ?? {};
@@ -55,12 +63,18 @@ export function score(
   const text = `${p.name} ${p.category} ${p.types.join(" ")}`.toLowerCase();
   const serves =
     (/vegan/.test(diet) && /vegan|plant[- ]based/.test(text)) ||
-    (/vegetarian/.test(diet) && /vegetarian|vegan|plant[- ]based|indian|falafel/.test(text)) ||
-    (/halal/.test(diet) && /halal|middle_eastern|middle eastern|lebanese|turkish|afghan|pakistani|somali|shawarma|persian/.test(text));
+    (/vegetarian/.test(diet) &&
+      /vegetarian|vegan|plant[- ]based|indian|falafel/.test(text)) ||
+    (/halal/.test(diet) &&
+      /halal|middle_eastern|middle eastern|lebanese|turkish|afghan|pakistani|somali|shawarma|persian/.test(
+        text,
+      ));
   // A vegetarian or vegan group is poorly served by a steakhouse or a wing bar, even if it has one salad.
   const meatLed =
     /vegetarian|vegan/.test(diet) &&
-    /steak|bbq|barbecue|smokehouse|burger|wings|fried chicken|rotisserie|charcuterie|seafood|oyster|fish|tonkotsu|butcher|korean bbq/.test(text);
+    /steak|bbq|barbecue|smokehouse|burger|wings|fried chicken|rotisserie|charcuterie|seafood|oyster|fish|tonkotsu|butcher|korean bbq/.test(
+      text,
+    );
   const taste = Math.max(
     -3,
     Math.min(
@@ -460,7 +474,10 @@ export class Planner {
         ...request,
         area: { ...request.area, radius: 30000, locked: false },
       };
-      found = await this.places.search({ ...retrievalRequest, area: request.area });
+      found = await this.places.search({
+        ...retrievalRequest,
+        area: request.area,
+      });
     }
     // Places the person picked for a new plan get a sensible length for what they are:
     // a proper meal, a long visit for a museum or aquarium, an hour or so otherwise.
@@ -468,16 +485,34 @@ export class Planner {
       for (const [i, s] of locked.entries()) {
         const p = lockedPlaces[i];
         const k = kindOfPlace(p);
-        const big = /museum|aquarium|zoo|amusement_park|theme_park|science|hiking/.test(p.types.join(" "));
-        const film = /movie_theater|cinema|performing_arts|theater/.test(p.types.join(" "));
-        s.minutes =
-          film ? 120 : k === "meal" ? 75 : k === "treat" ? 40 : big ? (request.duration >= 360 ? 150 : 90) : 60;
+        const big =
+          /museum|aquarium|zoo|amusement_park|theme_park|science|hiking/.test(
+            p.types.join(" "),
+          );
+        const film = /movie_theater|cinema|performing_arts|theater/.test(
+          p.types.join(" "),
+        );
+        s.minutes = film
+          ? 120
+          : k === "meal"
+            ? 75
+            : k === "treat"
+              ? 40
+              : big
+                ? request.duration >= 360
+                  ? 150
+                  : 90
+                : 60;
       }
     // Without a length they set, the outing is at least long enough for their own picks.
     if (!previous && locked.length && !request.fixedLength) {
-      const needed = locked.reduce((n, l) => n + l.minutes, 0) + 35 * locked.length;
+      const needed =
+        locked.reduce((n, l) => n + l.minutes, 0) + 35 * locked.length;
       if (needed > request.duration)
-        request = { ...request, duration: Math.min(720, Math.ceil(needed / 15) * 15) };
+        request = {
+          ...request,
+          duration: Math.min(720, Math.ceil(needed / 15) * 15),
+        };
     }
     let candidates = candidatesFor({ ...request, hardBudget: false }, [
       ...found,
@@ -590,9 +625,17 @@ export class Planner {
           if (previous) return optimizeOrder(refs, candidates, request);
           // A new plan: meals at mealtimes, parks in daylight, filling the time asked for.
           const byId = new Map(candidates.map((p) => [p.id, p]));
-          const day = localStart(request.date, "00:00", request.location.timezone);
+          const day = localStart(
+            request.date,
+            "00:00",
+            request.location.timezone,
+          );
           const openAt = (p: CandidatePlace, minute: number, length: number) =>
-            !hoursCheck(p, day.plus({ minutes: minute }), day.plus({ minutes: minute + length })).closed;
+            !hoursCheck(
+              p,
+              day.plus({ minutes: minute }),
+              day.plus({ minutes: minute + length }),
+            ).closed;
           return optimizeOrder(
             arrange(fitMinutes(refs, byId, request), byId, request, openAt),
             candidates,
@@ -611,20 +654,27 @@ export class Planner {
         // Picks held their place while the plan was built; now they're ordinary stops.
         const plan = previous
           ? scheduled
-          : { ...scheduled, stops: scheduled.stops.map((st) => ({ ...st, locked: false })) };
+          : {
+              ...scheduled,
+              stops: scheduled.stops.map((st) => ({ ...st, locked: false })),
+            };
         const inPlan = new Set(plan.stops.map((st) => st.placeId));
         const stray = candidates.some(
           (c) =>
             !inPlan.has(c.id) &&
             c.name.replace(/ \(.*\)$/, "").length > 3 &&
-            plan.summary.includes(c.name.replace(/ \(.*\)$/, "").replace(/\.$/, "")),
+            plan.summary.includes(
+              c.name.replace(/ \(.*\)$/, "").replace(/\.$/, ""),
+            ),
         );
         return stray || plan.stops.length < chosen
           ? { ...plan, summary: shapeSummary(plan.stops, plan.request) }
           : plan;
       };
       try {
-        return described(await schedule(spec, candidates, this.routes, attempt === 1));
+        return described(
+          await schedule(spec, candidates, this.routes, attempt === 1),
+        );
       } catch (e) {
         // A favourite the plan is built around must be visited while it is open: move it to
         // the start of the outing before giving up.
@@ -642,8 +692,16 @@ export class Planner {
           // allow extra time for the journey between them, before giving up.
           // Last resort: shorter visits at the picks (a 90-minute show instead of two hours).
           const shorter = (list: typeof first) =>
-            list.map((x) => ({ ...x, minutes: Math.max(45, Math.round((x.minutes * 0.75) / 5) * 5) }));
-          const orders = [first, [...first].reverse(), shorter(first), shorter([...first].reverse())];
+            list.map((x) => ({
+              ...x,
+              minutes: Math.max(45, Math.round((x.minutes * 0.75) / 5) * 5),
+            }));
+          const orders = [
+            first,
+            [...first].reverse(),
+            shorter(first),
+            shorter([...first].reverse()),
+          ];
           for (const extra of [0, 90, 180])
             for (const stops of orders) {
               try {
@@ -737,28 +795,56 @@ export class Planner {
       const [h, m] = spec.request.startTime.split(":").map(Number);
       const window = op.endBy - (h * 60 + m);
       if (window < 45)
-        throw new AppError("NOTHING_TO_CHANGE", "That end time is before the plan really gets going. Try a later time, or start earlier.", 422);
+        throw new AppError(
+          "NOTHING_TO_CHANGE",
+          "That end time is before the plan really gets going. Try a later time, or start earlier.",
+          422,
+        );
       let stops = spec.stops.map((st) => ({ ...st }));
-      const total = () => stops.reduce((n, st) => n + st.minutes, 0) + 15 * (stops.length - 1);
+      const total = () =>
+        stops.reduce((n, st) => n + st.minutes, 0) + 15 * (stops.length - 1);
       for (const st of stops)
         if (total() > window && !st.locked)
-          st.minutes = Math.max(30, st.minutes - Math.min(st.minutes * 0.3, total() - window));
+          st.minutes = Math.max(
+            30,
+            st.minutes - Math.min(st.minutes * 0.3, total() - window),
+          );
       while (total() > window && stops.length > 1) {
-        const drop = [...stops].reverse().find((st) => !st.locked && kindOfPlace(places[spec.stops.findIndex((x) => x.placeId === st.placeId)]) !== "meal") ?? [...stops].reverse().find((st) => !st.locked);
+        const drop =
+          [...stops]
+            .reverse()
+            .find(
+              (st) =>
+                !st.locked &&
+                kindOfPlace(
+                  places[spec.stops.findIndex((x) => x.placeId === st.placeId)],
+                ) !== "meal",
+            ) ?? [...stops].reverse().find((st) => !st.locked);
         if (!drop) break;
         stops = stops.filter((st) => st !== drop);
       }
-      stops = stops.map((st) => ({ ...st, minutes: Math.round(st.minutes / 5) * 5 }));
+      stops = stops.map((st) => ({
+        ...st,
+        minutes: Math.round(st.minutes / 5) * 5,
+      }));
       plan = await this.edit({
         ...spec,
-        request: { ...spec.request, duration: Math.max(60, Math.min(720, window)), fixedLength: true },
+        request: {
+          ...spec.request,
+          duration: Math.max(60, Math.min(720, window)),
+          fixedLength: true,
+        },
         stops,
       });
       return { plan, op, changed: [] };
     }
     if (op.kind === "reorder") {
       if (!op.mealAt && op.order?.every((v, i) => v === i))
-        throw new AppError("NOTHING_TO_CHANGE", op.summary || "That's already the order.", 422);
+        throw new AppError(
+          "NOTHING_TO_CHANGE",
+          op.summary || "That's already the order.",
+          422,
+        );
       let order = op.order ?? spec.stops.map((_, i) => i);
       if (op.mealAt) {
         // Try each position for the meal and keep the one whose arrival is closest to the time asked.
@@ -771,7 +857,9 @@ export class Planner {
           const o = [...others];
           o.splice(pos, 0, index);
           const arrive =
-            h * 60 + m + o.slice(0, pos).reduce((n, i) => n + spec.stops[i].minutes + 15, 0);
+            h * 60 +
+            m +
+            o.slice(0, pos).reduce((n, i) => n + spec.stops[i].minutes + 15, 0);
           if (Math.abs(arrive - minute) < gap) {
             gap = Math.abs(arrive - minute);
             best = o;
@@ -779,7 +867,10 @@ export class Planner {
         }
         order = best;
       }
-      plan = await this.edit({ ...spec, stops: order.map((i) => spec.stops[i]) });
+      plan = await this.edit({
+        ...spec,
+        stops: order.map((i) => spec.stops[i]),
+      });
       return { plan, op, changed: [] };
     }
     if (op.kind === "remove") {
@@ -862,9 +953,10 @@ export class Planner {
       this.routes,
     ).catch((e) => {
       // Say which stop no longer fits, so the person knows what to move or remove.
-      const name = e instanceof AppError && e.placeId
-        ? places.find((p) => p.id === e.placeId)?.name
-        : undefined;
+      const name =
+        e instanceof AppError && e.placeId
+          ? places.find((p) => p.id === e.placeId)?.name
+          : undefined;
       if (name && (e.code === "CLOSED" || e.code === "TOO_LONG"))
         throw new AppError(
           e.code,
@@ -927,7 +1019,13 @@ export class Planner {
     // A typed name ("CN Tower") means that place itself, ahead of anything that mentions it.
     const named = group.key === "custom" ? group.query.toLowerCase() : "";
     const exact = (p: CandidatePlace) =>
-      named && p.name.toLowerCase().replace(/[^a-z0-9 ]/g, "").trim() === named.replace(/[^a-z0-9 ]/g, "").trim() ? 5 : 0;
+      named &&
+      p.name
+        .toLowerCase()
+        .replace(/[^a-z0-9 ]/g, "")
+        .trim() === named.replace(/[^a-z0-9 ]/g, "").trim()
+        ? 5
+        : 0;
     // In a list to pick from, places within the budget come first, unless named outright.
     const over = (p: CandidatePlace) =>
       p.price.high !== null && p.price.high > request.budget ? 1.5 : 0;
@@ -981,14 +1079,25 @@ export class Planner {
       }
     }
     // A typed search ("go karts") that only matched loosely related places says so.
-    const words = group.key === "custom"
-      ? group.query.toLowerCase().split(/[^a-z0-9']+/).filter((w) => w.length > 2 && !/^(the|and|for|with|some|place|places|near|good|best|somewhere|something|food|fun)$/.test(w))
-      : [];
+    const words =
+      group.key === "custom"
+        ? group.query
+            .toLowerCase()
+            .split(/[^a-z0-9']+/)
+            .filter(
+              (w) =>
+                w.length > 2 &&
+                !/^(the|and|for|with|some|place|places|near|good|best|somewhere|something|food|fun)$/.test(
+                  w,
+                ),
+            )
+        : [];
     const literal = (p: CandidatePlace) => {
       const t = `${p.name} ${p.category} ${p.types.join(" ")}`.toLowerCase();
       return words.some((w) => t.includes(w.replace(/s$/, "")));
     };
-    const related = words.length > 0 && places.length > 0 && !places.some(literal);
+    const related =
+      words.length > 0 && places.length > 0 && !places.some(literal);
     return {
       widened,
       related,
@@ -1065,7 +1174,10 @@ export class Planner {
     const blurbFor = (plan: Itinerary) => {
       const n = plan.stops.length;
       const mins = plan.totalMinutes;
-      const length = mins >= 60 ? `${Math.floor(mins / 60)}h${mins % 60 ? ` ${mins % 60}m` : ""}` : `${mins} min`;
+      const length =
+        mins >= 60
+          ? `${Math.floor(mins / 60)}h${mins % 60 ? ` ${mins % 60}m` : ""}`
+          : `${mins} min`;
       const over = mins - base.duration;
       return `${n} ${n === 1 ? "stop" : "stops"} over about ${length}${over >= 30 ? `, about ${Math.round(over / 30) / 2}h longer than you said` : ""}.`;
     };
@@ -1078,6 +1190,11 @@ export class Planner {
     const used = new Set(
       avoid.filter((id) => !request.anchorPlaceIds.includes(id)),
     );
+    // Every added stop shown in an earlier option, and the ones among them that cost
+    // money (a restaurant, a ticketed attraction). A free square or park may come back in
+    // a second option; the same dinner in two options reads as no choice at all.
+    const shown = new Set<string>();
+    const shownPaid = new Set<string>();
     // Places the person picked themselves may already use the whole budget. Added stops
     // then get a modest allowance of their own, so "something extra" is still possible.
     const pickedCost = (
@@ -1119,20 +1236,43 @@ export class Planner {
                 (shape.key === "full" ? 120 : shape.key === "extra" ? 60 : 0),
             ),
         excludedPlaceIds: [
-          ...new Set([...base.excludedPlaceIds, ...used]),
+          ...new Set([...base.excludedPlaceIds, ...used, ...shown]),
         ].slice(0, 100),
       };
       try {
         let plan = await this.generate(variant, undefined, action);
-        // Excluding earlier options' places can starve a bigger plan. If it came out
-        // thin, rebuild it from the full pool; the duplicate check below still applies.
+        // Excluding every place the earlier options showed can starve a bigger plan. If it
+        // came out thin, step back: let free places (a square, a park) repeat, then avoid
+        // only the earlier options' opening stops, then use the full pool. A rebuild counts
+        // only if it is fuller and repeats at most one paid stop (a restaurant, a ticket):
+        // the same dinner in every option reads as no choice at all.
+        // The duplicate check below still applies.
         const wanted = stopsFor({ duration: base.duration, pace: shape.pace });
-        if (plan.stops.length < wanted - 1 && used.size)
-          plan = await this.generate(
-            { ...variant, excludedPlaceIds: base.excludedPlaceIds },
+        const fallbacks = [
+          shownPaid.size < shown.size ? [...used, ...shownPaid] : undefined,
+          shown.size ? [...used] : undefined,
+          used.size ? [] : undefined,
+        ];
+        for (const extra of fallbacks) {
+          if (plan.stops.length >= wanted - 1) break;
+          if (!extra) continue;
+          const rebuilt = await this.generate(
+            {
+              ...variant,
+              excludedPlaceIds: [
+                ...new Set([...base.excludedPlaceIds, ...extra]),
+              ].slice(0, 100),
+            },
             undefined,
             action,
-          ).catch(() => plan);
+          ).catch(() => undefined);
+          if (
+            rebuilt &&
+            rebuilt.stops.length > plan.stops.length &&
+            rebuilt.stops.filter((s) => shownPaid.has(s.placeId)).length <= 1
+          )
+            plan = rebuilt;
+        }
         const ids = plan.stops
           .map((s) => s.placeId)
           .sort()
@@ -1147,14 +1287,31 @@ export class Planner {
           )
         )
           continue;
+        // "Pack in more" that came out no fuller than an earlier option isn't a real choice:
+        // it needs more stops, or as many over a longer time.
+        if (
+          shape.pace === "packed" &&
+          out.some(
+            (o) =>
+              o.plan.stops.length > plan.stops.length ||
+              (o.plan.stops.length === plan.stops.length &&
+                o.plan.totalMinutes >= plan.totalMinutes),
+          )
+        )
+          continue;
         out.push({
           key: shape.key,
           label: shape.label,
           blurb: blurbFor(plan),
           plan,
         });
-        // Later options should open differently, not avoid every place shown: excluding
-        // only each option's first added stop keeps the pool big enough to fill them.
+        for (const s of plan.stops) {
+          if (request.anchorPlaceIds.includes(s.placeId)) continue;
+          shown.add(s.placeId);
+          if (isEatery(s.place) || (s.place.price.high ?? 1) > 0)
+            shownPaid.add(s.placeId);
+        }
+        // Later options always open differently, even when other stops had to repeat.
         const lead = plan.stops.find(
           (s) => !request.anchorPlaceIds.includes(s.placeId),
         );
@@ -1268,7 +1425,11 @@ export function diverseShortlist(
   // Restaurants of every cuisine share one group, so a food-heavy area cannot crowd out
   // dessert, drinks and things to do.
   const kind = (p: CandidatePlace) =>
-    /restaurant|diner|steak ?house|bistro|food court|brewpub|gastropub/.test(p.category) ? "restaurant" : p.category;
+    /restaurant|diner|steak ?house|bistro|food court|brewpub|gastropub/.test(
+      p.category,
+    )
+      ? "restaurant"
+      : p.category;
   // Restaurants go first in each round: with many kinds of place nearby, a 12-place shortlist
   // could otherwise fill up before any meal, leaving an evening with no dinner.
   groups.set("restaurant", []);
@@ -1322,7 +1483,9 @@ export function optimizeOrder(
         if (
           best
             .slice(i, j + 1)
-            .some((s) => s.locked || kindOfPlace(byId.get(s.placeId)!) === "meal")
+            .some(
+              (s) => s.locked || kindOfPlace(byId.get(s.placeId)!) === "meal",
+            )
         )
           continue;
         const proposal = [

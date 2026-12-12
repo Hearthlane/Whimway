@@ -60,9 +60,8 @@ addresses wherever this guide says `API_ADDRESS` and `APP_ADDRESS`.
 
 ## 3. Which branch
 
-Until the pull request is merged, the work lives on `guided-planner`. In **both** projects:
-**Settings → Git → Production Branch → `guided-planner`**, then redeploy. After merging, set it
-back to `main`.
+Everything is merged into `main`. In **both** projects, keep
+**Settings → Git → Production Branch** set to `main`.
 
 ## 4. Sign-in emails (optional)
 
