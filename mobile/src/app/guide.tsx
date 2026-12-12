@@ -12,7 +12,7 @@ import { buildRequest, describe, interpret } from "@shared/intent";
 import { plansLeft } from "@shared/plus";
 import { vibes as vibeKeys, type CandidatePlace, type PlanRequest, type Vibe } from "@shared/schema";
 import { api } from "@/lib/api";
-import { guideSeed } from "@/lib/guideSeed";
+import { clearGuideDraft, guideSeed, saveGuideDraft, takeGuideDraft } from "@/lib/guideSeed";
 import { companionCopy, modeCopy, money, vibeCopy } from "@/lib/copy";
 import { useStore } from "@/lib/store";
 import { guidePhotos } from "@/plan/guidePhotos";
@@ -107,11 +107,13 @@ export default function Guide() {
   const now = useMemo(() => DateTime.now().setZone(ZONE), []);
   const lateToday = now.hour >= 20;
   // Arriving from "just say it": start from what was understood and what the words state.
-  const [seed] = useState(guideSeed);
   // Arriving from a person on the home screen: plan with them, their favourites first.
   const { person: personId } = useLocalSearchParams<{ person?: string }>();
+  // A reload on the web picks up where the person was.
+  const [restored] = useState(() => takeGuideDraft(String(personId ?? "")));
+  const [seed] = useState(() => guideSeed() ?? restored?.seed ?? null);
   // Several people can come along: the one tapped on Home, plus anyone added here.
-  const [withIds, setWithIds] = useState<string[]>(() => (personId ? String(personId).split(",") : []));
+  const [withIds, setWithIds] = useState<string[]>(() => restored?.withIds ?? (personId ? String(personId).split(",") : []));
   const coming = profile.people.filter((p) => withIds.includes(p.id));
   const person = coming[0];
   const likesOf = [...new Set(coming.flatMap((p) => p.likes))];
@@ -121,6 +123,7 @@ export default function Guide() {
       ? "partner"
       : "friends";
   const [skip] = useState<ReadonlySet<Step>>(() => {
+    if (restored) return new Set(restored.skip as Step[]);
     if (!seed) return new Set<Step>(person ? ["who"] : []);
     const stated = readStated(seed.text);
     const known: Step[] = ["who", "when", "travel", "extras"];
@@ -130,13 +133,21 @@ export default function Guide() {
     return new Set(known);
   });
   const [a, setA] = useState<Answers>(() => {
+    if (restored) return restored.answers as Answers;
     const blank: Answers = { who: profile.companions, day: lateToday ? 1 : 0, time: lateToday || now.hour < 17 ? "18:30" : "20:30", mode: profile.mode, mood: [], note: "" };
     if (!seed) return person ? { ...blank, who: relationOf, note: coming.map((p) => p.note).filter(Boolean).join(". ") } : blank;
     const r = seed.request;
     const day = Math.max(0, Math.round(DateTime.fromISO(r.date, { zone: ZONE }).startOf("day").diff(now.startOf("day"), "days").days));
     return { ...blank, who: r.companions ?? profile.companions, day, time: r.startTime, mode: r.mode, mood: r.vibes, note: seed.text, ...readStated(seed.text) };
   });
-  const [step, setStep] = useState<Step>(() => flowFor(a, skip)[0]);
+  const [step, setStep] = useState<Step>(() => {
+    const flow = flowFor(a, skip);
+    const saved = restored?.step as Step | undefined;
+    return saved && (flow.includes(saved) || saved === "review") ? saved : flow[0];
+  });
+  useEffect(() => {
+    saveGuideDraft({ person: String(personId ?? ""), seed, withIds, skip: [...skip], step, answers: a });
+  }, [personId, seed, withIds, skip, step, a]);
   const [dir, setDir] = useState<1 | -1>(1);
   const [typed, setTyped] = useState("");
 
@@ -258,6 +269,7 @@ export default function Guide() {
     if (store.limits && plansLeft(profile) <= 0) return router.push({ pathname: "/plus", params: { reason: "limit" } });
     store.setPending(request);
     store.track("plan_requested", { words: a.note.trim().split(/\s+/).filter(Boolean).length, edited: 0, guided: true });
+    clearGuideDraft();
     router.push("/options");
   };
 
@@ -322,7 +334,7 @@ export default function Guide() {
         <View style={s.track} accessibilityRole="progressbar" accessibilityLabel={`Question ${index + 1} of ${flow.length}`} accessibilityValue={{ min: 0, max: flow.length, now: index + 1 }}>
           <Animated.View style={[s.fill, bar]} />
         </View>
-        <IconButton icon="x" label="Close" onPress={() => router.replace("/")} />
+        <IconButton icon="x" label="Close" onPress={() => (clearGuideDraft(), router.replace("/"))} />
       </View>
       <Animated.View key={step} entering={Enter.duration(motion.standard).easing(Easing.out(Easing.cubic))} exiting={Exit.duration(motion.quick)} style={{ flex: 1 }}>
         <ScrollView contentContainerStyle={[s.body, hasFooter && { paddingBottom: 140 }]} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">

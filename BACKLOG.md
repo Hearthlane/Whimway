@@ -58,7 +58,7 @@ the running app); the commit is in brackets. Open items are all P3 or need the o
 - [ ] "Make it cheaper" sometimes finds nothing although free places exist; the plan stays
       unchanged with a clear message (`lib/providers/gta-demo.ts` cheaper relevance)
 - [ ] "Add dessert" late in an evening (after ~9:30pm) can find nothing open; clear message shown
-- [ ] Reloading the guide mid-flow restarts it (answers aren't kept)
+- [x] Reloading the guide mid-flow restarts it (answers aren't kept) (round 28)
 - [ ] Inline Terms/Privacy links in onboarding are 18 px tall (exempt under WCAG 2.5.8 as
       links in a sentence)
 - [ ] `rate_hit` uses `search_path = public` where other functions use `''`
