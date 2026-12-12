@@ -13,6 +13,7 @@ import { AppError, providerFetch, requireEnv } from "../errors";
 import { nearestArea } from "../areas";
 import type { PlacesProvider, RouteProvider } from "./types";
 import { z } from "zod";
+import { specificSearches } from "../wants";
 const Money = z.object({
   currencyCode: z.string().optional(),
   units: z.union([z.string(), z.number()]).optional(),
@@ -339,6 +340,8 @@ export class GooglePlaces implements PlacesProvider {
       ? [query]
       : [
           ...new Set([
+            // What they named comes first ("ramen", "a dessert crawl"), then the broad categories.
+            ...specificSearches(req.prompt ?? "", { skipFood: req.skipFood }),
             ...(req.interests.length ? req.interests : ["Surprise me"]).slice(0, 2).map((i) => searches[i]),
             ...req.vibes.slice(0, 2).map((v) => moodSearches[v]),
             req.skipFood ? "things to do" : hour >= 17 ? "dessert and cocktail bars" : "things to do and attractions",

@@ -96,7 +96,7 @@ const vibeWords: [Vibe, RegExp][] = [
   ["cinematic", /\b(cinematic|movie|film|aesthetic|main character)(?![a-z])/],
   [
     "chill",
-    /\b(chill|relax\w*|low[- ]key|lazy|calm|laid[- ]back|quiet|somewhere we can talk|not too loud)(?![a-z])/,
+    /\b(chill|relax\w*|low[- ]key|lazy|calm|laid[- ]back|quiet|somewhere we can talk|not too loud|slow(?:[- ]paced)?|no rush|easy[- ]going|take it easy|gentle)(?![a-z])/,
   ],
   [
     "lively",
@@ -104,7 +104,7 @@ const vibeWords: [Vibe, RegExp][] = [
   ],
   [
     "artsy",
-    /\b(arts?|artsy|arty|museum|gallery|galleries|creative|culture)(?![a-z])/,
+    /\b(arts?|artsy|arty|museums?|gallery|galleries|creative|culture)(?![a-z])/,
   ],
   ["foodie", /\b(foodie|food tour|tasting|eat our way)(?![a-z])/],
   [
@@ -119,7 +119,7 @@ const vibeWords: [Vibe, RegExp][] = [
 const interestWords: [Interest, RegExp][] = [
   [
     "Food & drinks",
-    /\b(dinner|lunch|brunch|breakfast|food|foodie|eat|eats|caf[eé]s?|coffee|dessert|ice cream|drinks?|cocktails?|restaurant|bakery|bakeries|pastry|pastries|croissants?|donuts?|doughnuts?|baked goods|hot chocolate|hot cocoa|bite)(?![a-z])/,
+    /\b(dinner|lunch|brunch|breakfast|food|foodie|eat|eats|caf[eé]s?|coffee|dessert|ice cream|drinks?|cocktails?|restaurant|bakery|bakeries|pastry|pastries|croissants?|donuts?|doughnuts?|baked goods|hot chocolate|hot cocoa|bite|ramen|sushi|pizza|tacos?|pho|dim sum|burgers?|noodles|dumplings?|bbq|barbecue|wings|poutine|shawarma|bubble tea|boba|gelato|sweets|treats)(?![a-z])/,
   ],
   [
     "Shopping",
@@ -135,7 +135,7 @@ const interestWords: [Interest, RegExp][] = [
   ],
   [
     "Arts & culture",
-    /\b(arts?|artsy|museum|gallery|galleries|culture|theatre|theater|history|cinema|movies?|films?|cinematic|a show|shows|concerts?|comedy|stand-up|a play|musicals?|ballet|opera|gigs?|classics|must[- ]sees?|sights|sightseeing|landmarks?|iconic|touristy|tourist|first time (?:in|visiting)|visiting toronto)(?![a-z])/,
+    /\b(arts?|artsy|museums?|gallery|galleries|culture|theatre|theater|history|cinema|movies?|films?|cinematic|a show|shows|concerts?|comedy|stand-up|a play|musicals?|ballet|opera|gigs?|classics|must[- ]sees?|sights|sightseeing|landmarks?|iconic|touristy|tourist|first time (?:in|visiting)|visiting toronto)(?![a-z])/,
   ],
   [
     "Relaxation",
@@ -280,7 +280,7 @@ export function interpret(input: string, now: DateTime): Draft {
       draft.participants = adults + 2;
   }
   // "My parents": the two of them and you.
-  if (/\bmy parents\b/.test(text) && draft.companions === "family")
+  if (/\bmy (?:parents|grandparents)\b/.test(text) && draft.companions === "family")
     draft.participants ??= 3;
   // Children or teenagers along: leave out bars, unless they said it's adults only.
   if (
@@ -587,6 +587,15 @@ export function interpret(input: string, now: DateTime): Draft {
     draft.duration = 480;
   else if (/\b(quick|short|an hour|little while)\b/.test(text))
     draft.duration = 120;
+  // A work meal or a lunch break is one sit-down, not an afternoon.
+  else if (
+    /\b(?:team|work|office|business|client|working) (?:lunch|breakfast|brunch|coffee)\b|\blunch (?:break|meeting|hour)\b|\bcoffee (?:chat|meeting)\b/.test(
+      text,
+    )
+  )
+    draft.duration = 90;
+  else if (/\b(?:team|work|office|business|client) dinner\b/.test(text))
+    draft.duration = 150;
 
   // An end time ("home by 4", "10am to 8pm", "until 9") sets the length from the start.
   const end =
