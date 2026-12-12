@@ -9,7 +9,8 @@ begin
  raise notice 'PASS: %',label;
 end;
 $$;
-grant execute on function test.check(boolean,text) to anon,authenticated;
+grant usage on schema test to service_role;
+grant execute on function test.check(boolean,text) to anon,authenticated,service_role;
 
 set role anon;
 do $$begin
@@ -22,17 +23,31 @@ do $$begin
  begin insert into public.signals(install_id,key,source,value) values ('install-0001','cat:bar','stop',1); raise exception 'anon direct insert';
  exception when insufficient_privilege then perform test.check(true,'signals cannot be written directly, only via the function'); end;
 end$$;
+-- Writes go through the server only, which applies limits and validation first.
+do $$begin
+ begin perform public.record_signals('install-0001','stop','[{"key":"cat:bar","value":1}]'::jsonb); raise exception 'anon called record_signals';
+ exception when insufficient_privilege then perform test.check(true,'anonymous clients cannot call record_signals directly'); end;
+ begin perform public.answer_poll('date-idea','install-0001','a'); raise exception 'anon called answer_poll';
+ exception when insufficient_privilege then perform test.check(true,'anonymous clients cannot call answer_poll directly'); end;
+ begin perform public.track_event('poll_answered','install-0001','{}'::jsonb); raise exception 'anon called track_event';
+ exception when insufficient_privilege then perform test.check(true,'anonymous clients cannot call track_event directly'); end;
+end$$;
+reset role;
 
 -- Four people dislike a venue: below the k-anonymity threshold, so nothing is published.
 select public.record_signals('install-000'||n,'stop','[{"key":"place:gta-x","value":-1},{"key":"cat:aquarium","value":-1}]'::jsonb)
   from generate_series(1,4) n;
+set role anon;
 select test.check(public.crowd_tallies() ? 'place:gta-x' = false,'signals from fewer than five people stay hidden');
+reset role;
 -- Re-voting replaces the earlier opinion instead of stacking.
 select public.record_signals('install-0001','stop','[{"key":"place:gta-x","value":-1}]'::jsonb);
 select public.record_signals('install-0001','stop','[{"key":"place:gta-x","value":-1}]'::jsonb);
 select public.record_signals('install-0005','stop','[{"key":"place:gta-x","value":-1}]'::jsonb);
+set role anon;
 select test.check((public.crowd_tallies()->'place:gta-x'->>'down')::int = 5,'five distinct people publish a tally; repeat votes do not stack');
 select test.check(public.crowd_tallies() ? 'cat:aquarium' = false,'each key needs its own five people');
+reset role;
 
 do $$begin
  begin perform public.record_signals('install-0009','stop','[{"key":"drop table signals","value":1}]'::jsonb); raise exception 'bad key accepted';
@@ -52,6 +67,7 @@ select test.check(true,'allow-listed new events (poll_answered) are accepted');
 select public.answer_poll('date-idea','install-0001','a');
 select public.answer_poll('date-idea','install-0002','b');
 select test.check(public.answer_poll('date-idea','install-0001','b') = '{"a":0,"b":2}'::jsonb,'poll re-votes replace the earlier answer');
+set role anon;
 select test.check(public.poll_tallies()->'date-idea' = '{"a":0,"b":2}'::jsonb,'poll tallies expose only counts');
 
 -- Feedback is private to its owner.
