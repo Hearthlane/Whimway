@@ -97,7 +97,7 @@ const vibeWords: [Vibe, RegExp][] = [
   ],
   [
     "lively",
-    /\b(lively|party|buzzing|energetic|night out|dancing|turn up)(?![a-z])/,
+    /\b(lively|party|buzzing|energetic|night out|dancing|turn up|bachelorette|bachelor|stag|hen do|girls'? night|guys'? night|boys'? night)(?![a-z])/,
   ],
   [
     "artsy",
@@ -121,15 +121,15 @@ const interestWords: [Interest, RegExp][] = [
   ["Shopping", /\b(shop\w*|thrift\w*|market|boutique|vintage|mall)(?![a-z])/],
   [
     "Interactive fun",
-    /\b(games?|arcade|bowling|mini[- ]?golf|karaoke|escape room|axe throwing|activity|activities|adventur\w*|playful|fun)(?![a-z])/,
+    /\b(games?|arcade|bowling|mini[- ]?golf|karaoke|escape room|axe throwing|activity|activities|adventur\w*|playful|fun|active|climbing|bouldering|skating|trampolines?|go[- ]?karts?|karting|laser tag)(?![a-z])/,
   ],
   [
     "Outdoors",
-    /\b(outdoor\w*|park|nature|hike|hiking|trail|waterfront|beach|picnic|garden|sunset|a (?:long |nice |little |short |good )?walk|go for a walk|stroll\w*|walk around|views?|scenic|lookouts?|skyline)(?![a-z])/,
+    /\b(outdoor\w*|park|nature|hike|hiking|trail|waterfront|beach|picnic|garden|sunset|a (?:long |nice |little |short |good )?walk|go for a walk|stroll\w*|walk around|views?|scenic|lookouts?|skyline|dogs?|puppy|puppies|pups?)(?![a-z])/,
   ],
   [
     "Arts & culture",
-    /\b(arts?|artsy|museum|gallery|galleries|culture|theatre|theater|history|cinema|movies?|films?|cinematic|a show|shows|concerts?|comedy|stand-up|a play|musicals?|ballet|opera|gigs?)(?![a-z])/,
+    /\b(arts?|artsy|museum|gallery|galleries|culture|theatre|theater|history|cinema|movies?|films?|cinematic|a show|shows|concerts?|comedy|stand-up|a play|musicals?|ballet|opera|gigs?|classics|must[- ]sees?|sights|sightseeing|landmarks?|iconic|touristy|tourist|first time (?:in|visiting)|visiting toronto)(?![a-z])/,
   ],
   [
     "Relaxation",
@@ -137,7 +137,7 @@ const interestWords: [Interest, RegExp][] = [
   ],
   [
     "Nightlife",
-    /\b(bar|bars|drinks|cocktails?|club|nightlife|late night|night out|live music|jazz|party)(?![a-z])/,
+    /\b(bar|bars|drinks|cocktails?|club|nightlife|late night|night out|live music|jazz|party|bachelorette|bachelor party|stag do|hen do|girls'? night out|guys'? night out)(?![a-z])/,
   ],
   ["Family", /\b(family|kids|children|parents)(?![a-z])/],
   [
@@ -369,7 +369,7 @@ export function interpret(input: string, now: DateTime): Draft {
   } else if (FREE_WORDS.test(text)) {
     draft.free = true;
   } else if (
-    /\b(cheap|broke|budget[- ]friendly|low[- ]cost|inexpensive|frugal)\b/.test(
+    /\b(cheap|broke|budget[- ]friendly|low[- ]cost|inexpensive|frugal|nothing fancy|not (?:too |that |very )?fancy|no frills|no-frills|casual)\b/.test(
       text,
     )
   ) {
@@ -620,10 +620,13 @@ export function interpret(input: string, now: DateTime): Draft {
     draft.indoorOnly = true;
 
   // Vibes and interests, ignoring what they said they don't want ("no bars", "not into clubs").
-  const wanted = text.replace(
-    /\b(?:no|not|without|never|avoid|skip|nothing with|not into|don'?t want)\s+(?:any\s+|a\s+|the\s+)?[a-z]+(?:\s+or\s+[a-z]+)*/g,
-    " ",
-  );
+  // "After the concert" is where they're coming from, not a stop to plan.
+  const wanted = text
+    .replace(
+      /\b(?:no|not|without|never|avoid|skip|nothing with|not into|don'?t want)\s+(?:any\s+|a\s+|the\s+)?[a-z]+(?:\s+or\s+[a-z]+)*/g,
+      " ",
+    )
+    .replace(/\bafter (?:a|the|my|our|their) (?:concert|show|game|movie|film|gig|play|match|class)\b/g, " ");
   for (const [v, re] of vibeWords) if (re.test(wanted)) draft.vibes.push(v);
   draft.vibes = draft.vibes.slice(0, 4);
   for (const [i, re] of interestWords)

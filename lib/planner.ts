@@ -72,7 +72,7 @@ export function score(
   // A vegetarian or vegan group is poorly served by a steakhouse or a wing bar, even if it has one salad.
   const meatLed =
     /vegetarian|vegan/.test(diet) &&
-    /steak|bbq|barbecue|smokehouse|burger|wings|fried chicken|rotisserie|charcuterie|seafood|oyster|fish|tonkotsu|butcher|korean bbq/.test(
+    /steak|bbq|barbecue|smokehouse|burger|wings|fried chicken|rotisserie|charcuterie|seafood|oyster|fish|tonkotsu|ramen|butcher|korean bbq/.test(
       text,
     );
   // Gluten-free: noodle, pizza, pasta, dumpling and bakery kitchens are built on wheat.
