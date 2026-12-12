@@ -52,8 +52,8 @@ the running app); the commit is in brackets. Open items are all P3 or need the o
 - [ ] "With something extra" options can go over budget (warning shown) — IDEAS.md #1
 - [ ] Long days built around picks can end mid-afternoon — IDEAS.md #2
 - [ ] Retry path can put the picked restaurant after lunchtime — IDEAS.md #3
-- [ ] Long venue names ("… - DOWNTOWN TORONTO - EATON") in summaries — IDEAS.md #4
-- [ ] "A cosy evening date" doesn't set partner — IDEAS.md #5
+- [x] Long venue names ("… - DOWNTOWN TORONTO - EATON") in summaries — IDEAS.md #4 (round 27)
+- [x] "A cosy evening date" doesn't set partner — IDEAS.md #5 (round 27)
 - [ ] Korean guide tile has no photo (deliberate fallback) — IDEAS.md #6
 - [ ] "Make it cheaper" sometimes finds nothing although free places exist; the plan stays
       unchanged with a clear message (`lib/providers/gta-demo.ts` cheaper relevance)

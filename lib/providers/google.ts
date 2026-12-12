@@ -143,6 +143,35 @@ export const currencies: Record<string, string> = {
 };
 const moneyAmount = (m: z.infer<typeof Money>) =>
   Number(m.units ?? 0) + (m.nanos ?? 0) / 1e9;
+/**
+ * Names as people say them. Google often lists a branch after the brand ("INBLACK Escape
+ * Room - DOWNTOWN TORONTO - EATON") and some names come in capitals ("THE KEG
+ * STEAKHOUSE"). Keep the brand and write capitals as words, but leave short capital
+ * initials like "AGO" or "BBQ" alone.
+ */
+const KEEP_CAPS = new Set(["AGO", "ROM", "TIFF", "CNE", "AYCE", "YYZ", "USA", "UK", "OK"]);
+
+export function tidyPlaceName(raw: string): string {
+  const name = raw.replace(/\s+/g, " ").trim();
+  const parts = name.split(/\s+[-–—|]\s+/);
+  let kept = parts[0];
+  // Only drop what follows when the brand alone still says something.
+  if (parts.length > 1 && kept.replace(/[^\p{L}\p{N}]/gu, "").length < 5) kept = name;
+  const letters = kept.replace(/[^\p{L}]/gu, "");
+  if (letters.length >= 6 && letters === letters.toUpperCase() && /\p{Lu}/u.test(letters)) {
+    kept = kept
+      .split(" ")
+      .map((word) => {
+        const plain = word.replace(/[^\p{L}]/gu, "");
+        // Initials stay: "BBQ", "KFC", "AGO", "LCBO".
+        if (plain.length <= 4 && (!/[AEIOUY]/.test(plain) || KEEP_CAPS.has(plain))) return word;
+        return word.charAt(0) + word.slice(1).toLowerCase();
+      })
+      .join(" ");
+  }
+  return kept || name;
+}
+
 export function normalize(input: unknown, currency: string): CandidatePlace {
   const p = RawPlace.parse(input);
   const type = p.primaryType ?? p.types?.[0] ?? "place";
@@ -198,7 +227,7 @@ export function normalize(input: unknown, currency: string): CandidatePlace {
   );
   return CandidatePlace.parse({
     id: p.id,
-    name: p.displayName?.text ?? "Unnamed place",
+    name: tidyPlaceName(p.displayName?.text ?? "Unnamed place"),
     point: { lat: p.location.latitude, lng: p.location.longitude },
     address: p.formattedAddress ?? "",
     category: type.replaceAll("_", " "),
