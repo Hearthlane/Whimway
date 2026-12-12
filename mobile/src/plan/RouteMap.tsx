@@ -43,7 +43,9 @@ export function RouteMap({ plan, selected, onSelect }: { plan: Itinerary; select
           />
         ))}
         {model.stops.map((st) => (
-          <Marker key={st.id} coordinate={{ latitude: st.point.lat, longitude: st.point.lng }} onPress={() => onSelect(st.id)} title={st.name} tracksViewChanges={false}>
+          // A marker that stops tracking view changes keeps its first picture, so the key
+          // changes with selection to redraw the pin in its selected colour.
+          <Marker key={`${st.id}-${selected === st.id ? "on" : "off"}`} coordinate={{ latitude: st.point.lat, longitude: st.point.lng }} onPress={() => onSelect(st.id)} title={st.name} tracksViewChanges={false}>
             <View style={[s.pin, selected === st.id && s.pinOn]}>
               <T v="smallStrong" tone={selected === st.id ? color.paper : color.ink}>
                 {st.n}
@@ -55,7 +57,7 @@ export function RouteMap({ plan, selected, onSelect }: { plan: Itinerary; select
       {model.paths.some((p) => !p.verified) ? (
         <View style={s.note}>
           <T v="small" style={{ fontSize: 13 }}>
-            Dashed = estimated path
+            Dashed lines are estimated
           </T>
         </View>
       ) : null}
