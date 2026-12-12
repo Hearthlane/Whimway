@@ -159,6 +159,7 @@ export default function Settings() {
                     await api("account", undefined, { method: "DELETE" });
                     await supabase?.auth.signOut();
                     setConfirm(null);
+                    setMessage("Your account is deleted, with its cloud plans and shares. Plans on this device are still here.");
                   } catch (e) {
                     setMessage((e as Error).message);
                   }

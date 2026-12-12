@@ -109,7 +109,7 @@ export function SignIn({ onSignedIn, cta = "Email me a code", compact }: { onSig
           />
           {touched && email && !valid ? (
             <T v="small" tone={color.coralText}>
-              Check the email address — it looks incomplete.
+              That email address looks incomplete.
             </T>
           ) : null}
           <Button testID="signin-send" label={cta} busy={busy} disabled={!valid} onPress={send} style={{ marginTop: space.xs }} />

@@ -332,13 +332,15 @@ export default function PlanScreen() {
       }
     }
     const day = DateTime.fromISO(`${plan.request.date}T${plan.request.startTime}`).toFormat("cccc h:mm a");
-    const message = `${plan.title} — ${day}\n${plan.stops.map((s, i) => `${i + 1}. ${s.place.name}`).join("\n")}\n\nSee the plan (and make it yours): ${url}`;
+    const intro = `${plan.title}, ${day}\n${plan.stops.map((s, i) => `${i + 1}. ${s.place.name}`).join("\n")}\n\nSee the plan and make it yours:`;
+    const message = `${intro} ${url}`;
     store.setProfile({ ...store.profile, stats: { ...store.profile.stats, shares: store.profile.stats.shares + 1 } });
     store.track("plan_shared", { via: url.includes("/s/") ? "account" : "link", demo: plan.demo });
     setSharing(false);
     try {
       if (Platform.OS === "web" && !(typeof navigator !== "undefined" && "share" in navigator)) throw new Error("no share");
-      await Share.share(Platform.OS === "ios" ? { message, url } : { message, title: plan.title });
+      // iOS shows the link as its own preview, so the text leaves it out there.
+      await Share.share(Platform.OS === "ios" ? { message: intro, url } : { message, title: plan.title });
     } catch {
       setShareLink(url);
     }
