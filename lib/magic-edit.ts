@@ -1,4 +1,4 @@
-import { isOutdoor, vibeTypes } from "./planner-filters";
+import { isBarLike, isOutdoor, vibeTypes } from "./planner-filters";
 import type { PlanRequest } from "./schema";
 import { vibes as allVibes, travelModes } from "./schema";
 
@@ -36,7 +36,14 @@ export type EditOp = {
   patch: Partial<
     Pick<
       PlanRequest,
-      "budget" | "mode" | "indoorOnly" | "duration" | "vibes" | "area"
+      | "budget"
+      | "mode"
+      | "indoorOnly"
+      | "duration"
+      | "vibes"
+      | "area"
+      | "alcoholFree"
+      | "companions"
     >
   >;
   /** One-line explanation shown to the user before/after applying. */
@@ -117,7 +124,7 @@ function modeAsked(text: string) {
 }
 
 const KNOWN =
-  /\b(add|remove|drop|skip|cut|swap|replace|change|switch|instead|different|new|another|more|less|cheaper|expensive|budget|free|indoors?|inside|rain|cold|walk\w*|closer|shorter|longer|earlier|later|first|last|start|end|before|after|move|keep|romantic|fun|quiet|calm|chill|lively|cozy|fancy|fancier|nice|dinner|lunch|brunch|breakfast|food|eat|drinks?|bar|coffee|dessert|ice cream|sweet|museum|gallery|park|movie|show|shop\w*|game|arcade|bowling|karaoke|sushi|pizza|tacos?|view|surprise|everything|stop|place|sober|alcohol|halal|vegetarian|vegan|kids?|family)\b/;
+  /\b(add|remove|drop|skip|cut|swap|replace|change|switch|instead|different|new|another|more|less|cheaper|expensive|budget|free|indoors?|inside|rain|cold|walk\w*|closer|shorter|longer|earlier|later|first|last|start|end|before|after|move|keep|romantic|fun|quiet|calm|chill|lively|cozy|fancy|fancier|nice|dinner|lunch|brunch|breakfast|food|eat|drinks?|bar|coffee|dessert|ice cream|sweet|museum|gallery|park|movie|show|shop\w*|game|arcade|bowling|karaoke|sushi|pizza|tacos?|view|surprise|everything|stop|place|sober|alcohol|drink\w*|booze|bars|halal|vegetarian|vegan|kids?|kid[- ]?friendly|family)\b/;
 /** Whether an instruction has anything in it to act on. */
 function understood(text: string, stops: EditStop[]) {
   return (
@@ -426,6 +433,20 @@ function interpret(
       };
   }
 
+  // "More walking", "more time outside": add a walk rather than swap the park away.
+  if (
+    /\b(more walking|walk more|more (?:time )?outside|more fresh air|go for a walk|stretch (?:our|my) legs)\b/.test(text) &&
+    !/\b(?:no|not|less|without|don'?t want(?: any)?)\s+more walking\b/.test(text) &&
+    n < 8
+  )
+    return {
+      kind: "add",
+      targets: [],
+      action: "Add exactly one new stop: a park, trail, waterfront or scenic street to walk. Keep every existing stop.",
+      patch: { duration: Math.min(720, request.duration + 45) },
+      summary: "Adding a walk; your current stops stay.",
+    };
+
   // 2. Additions: "add dessert at the end", "one more stop"
   if (
     /\b(add|one more|another stop|extra stop|squeeze in|include)\b/.test(
@@ -478,6 +499,33 @@ function interpret(
       targets = refs;
   }
   const withWhat = text.match(/\bwith\s+(.+)$/)?.[1]?.trim();
+
+  // "Make it kid friendly", "we're not drinking": no bar-led stops from here on.
+  const forKids = /\b(kid[- ]?friendly|family[- ]friendly|child[- ]friendly|all[- ]ages|for (?:the )?kids|with (?:the |our |my )?kids|bringing (?:the )?kids|kids (?:are )?coming)\b/.test(text);
+  const dry = /\b(sober|alcohol[- ]free|no alcohol|non[- ]?alcoholic|(?:not|don'?t|do not|won'?t be) drinking|(?:don'?t|do not) drink|no (?:bars?|pubs?|drinking|booze))\b/.test(text);
+  if (forKids || dry) {
+    patch.alcoholFree = true;
+    if (forKids) patch.companions = "family";
+    if (!targets.length) targets = all.filter((i) => isBarLike(stops[i]));
+    if (!targets.length)
+      return {
+        kind: "noop",
+        targets: [],
+        action: "",
+        patch: {},
+        summary: forKids
+          ? "None of these stops is a bar, so the plan already works with kids along."
+          : "None of these stops is a bar, so the plan already works without drinking.",
+      };
+    return {
+      kind: "replace",
+      unlock: [...named],
+      targets,
+      action: `${forKids ? "Children are coming: choose places that welcome kids" : "No alcohol: choose places that aren't about drinking"}, keeping the same mood. User request: "${instruction.trim().slice(0, 200)}".`,
+      patch,
+      summary: `Swapping ${names(targets)} for ${forKids ? "something kid-friendly" : "somewhere that isn't a bar"}; the rest stays.${lockedNote}`,
+    };
+  }
 
   // 4. Global retunes
   if (
