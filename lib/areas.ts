@@ -39,6 +39,7 @@ export const areas: Area[] = [
       "ossington",
       "trinity bellwoods",
       "west queen west",
+      "west end",
     ],
     ...toronto,
   },
