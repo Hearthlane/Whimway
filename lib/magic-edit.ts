@@ -1,6 +1,6 @@
 import { isOutdoor, vibeTypes } from "./planner-filters";
 import type { PlanRequest } from "./schema";
-import { vibes as allVibes } from "./schema";
+import { vibes as allVibes, travelModes } from "./schema";
 
 /**
  * Magic Edit: turns a free-text instruction into a *structured* itinerary operation.
@@ -55,7 +55,8 @@ const ordinals: [RegExp, (n: number) => number][] = [
 ];
 const categoryRefs: [RegExp, RegExp][] = [
   [
-    /\b(dinner|lunch|brunch|restaurant|meal|food|eat)\b/,
+    // Dishes and cuisines point at the meal too: "ramen instead", "pizza instead of thai".
+    /\b(dinner|lunch|brunch|restaurant|meal|food|eat|ramen|sushi|pizza|tacos?|burgers?|noodles|pho|dim sum|dumplings?|bbq|curry|thai|indian|italian|chinese|japanese|korean|mexican|vietnamese|greek|french|vegetarian|vegan|halal|steak|seafood)\b/,
     /restaurant|food|meal|diner|steak|sushi|pizza|ramen|bistro/,
   ],
   [
@@ -92,8 +93,27 @@ function referenced(text: string, stops: EditStop[]) {
     const name = s.name.toLowerCase();
     const words = name.split(/\W+/).filter((w) => w.length > 4);
     if (text.includes(name) || words.some((w) => text.includes(w))) hits.add(i);
+    // The kind of place, as the plan shows it: "thai", "aquariums", "rooftop".
+    const kinds = s.category
+      .toLowerCase()
+      .split(/[^a-z]+/)
+      .filter((w) => w.length > 3 && !GENERIC.has(w));
+    if (kinds.some((w) => new RegExp(`\\b${w}(?:e?s)?\\b`).test(text))) hits.add(i);
   });
   return [...hits].sort((a, b) => a - b);
+}
+
+/** Words in a category that say nothing about which stop is meant. */
+const GENERIC = new Set(["place", "spot", "restaurant", "shop", "store", "venue", "point", "interest", "establishment", "other"]);
+
+/** "We'll drive", "let's take the subway", "we're walking": how they get between stops. */
+const modeAsks: [RegExp, (typeof travelModes)[number], string][] = [
+  [/\b(?:we'?ll|we will|i'?ll|i will|let'?s|we'?re|we are|we can|switch to|change to)\s+(?:be\s+)?driv\w*|\bdriving\b|\bby car\b|\b(?:we|i) (?:have|got|'ve got) a car\b|\btake the car\b|\b(?:uber|lyft|taxi|cab|rideshare)s?\b/, "DRIVE", "driving"],
+  [/\b(?:transit|subway|ttc|streetcar|by bus|take the bus|by train|take the train|public transport\w*)\b/, "TRANSIT", "transit"],
+  [/\b(?:on foot|walk(?:ing)? everywhere|(?:we'?ll|we will|let'?s|we'?re|we are|switch to|change to) walk\w*|no car|(?:we )?don'?t have a car)\b/, "WALK", "walking"],
+];
+function modeAsked(text: string) {
+  return modeAsks.find(([re]) => re.test(text));
 }
 
 const KNOWN =
@@ -249,10 +269,61 @@ function interpret(
           text.includes(stops[i].name.toLowerCase())),
     ),
   );
+  // "Don't change the restaurant", "keep the museum", "leave dinner alone": those stay.
+  const spareRe =
+    /\b(?:keep(?:ing)?|leave|don'?t (?:change|touch|swap|replace|move|remove|drop|lose)|do not (?:change|touch|swap|replace|move|remove|drop|lose))\b(.*?)(?:,|;|\.|\band\b|\bbut\b|\bthen\b|$)/g;
+  const spared = new Set<number>();
+  let spareText = text;
+  for (const m of text.matchAll(spareRe)) {
+    if (/^\s*(?:the\s+)?(?:first|last)\s+(?:two|three|2|3|one|1)\b/.test(m[1])) continue;
+    const hit = referenced(` ${m[1]} `, stops);
+    if (!hit.length) continue;
+    hit.forEach((i) => spared.add(i));
+    spareText = spareText.replace(m[0], " ");
+  }
+  if (spared.size && !understood(spareText, stops))
+    return {
+      kind: "noop",
+      targets: [],
+      action: "",
+      patch: {},
+      summary:
+        "Nothing changes, then. To keep a stop through later edits, open it and choose “Lock it in”.",
+    };
   const free = (indices: number[]) =>
     indices.filter(
-      (i) => i >= 0 && i < n && (!stops[i].locked || named.has(i)),
+      (i) =>
+        i >= 0 &&
+        i < n &&
+        !spared.has(i) &&
+        (!stops[i].locked || named.has(i)),
     );
+
+  // "We'll drive": only how they travel changes; the stops stay.
+  const mode = modeAsked(text);
+  if (mode) {
+    const rest = text
+      .replace(mode[0], " ")
+      .replace(/\b(?:switch|change|go|instead|rather|let'?s|we'?ll|we will|we'?re|please|can we|actually|now|to)\b/g, " ");
+    if (!/\b(add|remove|drop|skip|cut|swap|replace|different|new|another|cheaper|budget|indoors?|inside|rain\w*|shorter|longer|earlier|later|first|last|before|after|move|dinner|lunch|brunch|dessert|drinks?|coffee|museum|park|movie|romantic|quiet|fun)\b/.test(rest)) {
+      if (request.mode === mode[1])
+        return {
+          kind: "noop",
+          targets: [],
+          action: "",
+          patch: {},
+          summary: `The plan already times the trips between stops for ${mode[2]}.`,
+        };
+      return {
+        kind: "reorder",
+        targets: [],
+        order: stops.map((_, i) => i),
+        action: "",
+        patch: { mode: mode[1] },
+        summary: `Timing the trips between stops for ${mode[2]}; your stops stay the same.`,
+      };
+    }
+  }
 
   // Nothing recognisable at all ("asdkjh qwe"): say so instead of guessing.
   if (!understood(text, stops))
@@ -335,6 +406,7 @@ function interpret(
       new RegExp(`\\b${v}`).test(text) ||
       (v === "romantic" && /\bromance\b/.test(text)),
   );
+  if (mode) patch.mode = mode[1];
   if (newVibes.length)
     patch.vibes = [...new Set([...newVibes, ...request.vibes])].slice(0, 4);
 
@@ -385,6 +457,15 @@ function interpret(
   );
   if (!targets.length && replaceClause)
     targets = free(referenced(replaceClause[1] || text, stops));
+  // "No aquarium", "I don't like aquariums", "not feeling the bar": change that stop.
+  const notThis = text.match(
+    /\b(?:no|not|don'?t (?:like|want|love|do)|do not (?:like|want)|hate|not into|not feeling|not a fan of|bored of|sick of|tired of|over)\b(.*?)(?:,|;|\.|\band\b|\bthen\b|\bbut\b|\binstead\b|\bplease\b|$)/,
+  );
+  if (!targets.length && !keep && notThis && !/^\s*(?:change|touch|swap|replace|remove|move|drop|lose)\b/.test(notThis[1])) {
+    // "No more walking" is about the walking, not the park.
+    const refs = free(referenced(` ${notThis[1].replace(/\bwalk\w*/g, " ")} `, stops));
+    if (refs.length && refs.length < n) targets = refs;
+  }
   if (!targets.length && !keep) {
     const refs = free(referenced(text, stops));
     if (
@@ -472,7 +553,7 @@ function interpret(
     };
   }
   if (
-    /\b(less walking|reduce walking|walk less|too much walking|closer together|tired|shorter distances|less travel)\b/.test(
+    /\b(less walking|reduce walking|walk less|too much walking|no more walking|not much walking|minimal walking|closer together|tired|shorter distances|less travel)\b/.test(
       text,
     )
   ) {
