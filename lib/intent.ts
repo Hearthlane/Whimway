@@ -136,7 +136,7 @@ const interestWords: [Interest, RegExp][] = [
   ],
   [
     "Arts & culture",
-    /\b(arts?|artsy|museums?|gallery|galleries|culture|theatre|theater|history|cinema|movies?|films?|cinematic|a show|shows|concerts?|comedy|stand-up|a play|musicals?|ballet|opera|gigs?|classics|must[- ]sees?|sights|sightseeing|landmarks?|iconic|touristy|tourist|first time (?:in|visiting)|visiting toronto|(?:visiting )?from out of town|show (?:them|her|him|me|us) (?:around|toronto|the city)|tourists?)(?![a-z])/,
+    /\b(arts?|artsy|museums?|gallery|galleries|culture|theatre|theater|history|cinema|movies?|films?|cinematic|a show|shows|concerts?|comedy|stand-up|a play|musicals?|ballet|opera|gigs?|classics|must[- ]sees?|sights|sightseeing|landmarks?|iconic|touristy|tourist|first time (?:in|visiting)|visiting toronto|(?:just|recently) moved (?:here|to)|new (?:to|in) (?:town|toronto|the city)|what should i see|(?:visiting )?from out of town|show (?:them|her|him|me|us) (?:around|toronto|the city)|tourists?)(?![a-z])/,
   ],
   [
     "Relaxation",
@@ -248,31 +248,50 @@ export function interpret(input: string, now: DateTime): Draft {
   }
   const friends = text.match(
     new RegExp(
-      `\\b${NUM}\\s+(?:of my\\s+)?(?:friends|buddies|pals|mates|roommates|coworkers|co-workers|colleagues|teammates|people from work)`,
+      `\\b${NUM}\\s+(?:of (my|his|her|their|our)\\s+)?(?:friends|buddies|pals|mates|roommates|coworkers|co-workers|colleagues|teammates|people from work)`,
     ),
   );
-  if (friends) {
+  if (friends && friends[2] && friends[2] !== "my" && friends[2] !== "our") {
+    // "My son and 4 of his friends": the child, their friends and you.
+    draft.companions = "family";
+    draft.participants = Math.min(20, num(friends[1]) + 2);
+  } else if (friends) {
     draft.companions = "friends";
     draft.participants = Math.min(20, num(friends[1]) + 1);
   } else if (
-    /\b(friends|the boys|the girls|the gang|crew|squad|buddies|roommates)\b/.test(
+    /\b(friends|the boys|the girls|the gang|crew|squad|buddies|roommates|coworkers|co-workers|colleagues|teammates|people from work)\b/.test(
       text,
     )
   ) {
     draft.companions = "friends";
     draft.participants ??= 4;
   }
+  // "For 6", "a group of 10", "party of six". Not "for a couple hours" or "for 3 hours".
   const group =
+    text.match(new RegExp(`\\b(?:group|party|table|crowd|bunch) of\\s+(?:about\\s+|around\\s+)?${NUM}\\b`)) ??
     text.match(
-      new RegExp(
-        `\\b(?:for|group of|party of)\\s+${NUM}(?:\\s+(?:people|of us|adults|persons))?\\b`,
-      ),
-    ) ?? text.match(new RegExp(`\\b${NUM}\\s+(?:of us|people|adults)\\b`));
+      /\b(?:for)\s+(\d{1,2}|two|three|four|five|six|seven|eight|nine|ten)(?:\s+(?:people|of us|adults|persons|guests))?\b(?!\s*(?:hours?|hrs?|h\b|minutes?|mins?|pm|am|o'?clock|bucks|dollars|each|a person|per|:\d|\$|\s*-?\s*ish))/,
+    ) ??
+    text.match(new RegExp(`\\b${NUM}\\s+(?:of us|people|adults|guests)\\b`));
   if (group && num(group[1]) >= 1)
     draft.participants = Math.min(20, num(group[1]));
+  // "5 fourteen year olds", "6 teens": a group of kids; under 13 brings an adult along.
+  const youngWords = "(?:\\d{1,2}|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen)";
+  const youngGroup = text.match(
+    new RegExp(`\\b${NUM}\\s+(?:(${youngWords})[- ]?(?:year[- ]olds?|yr[- ]olds?|yo)|(teens|teenagers|tweens))\\b`),
+  );
+  if (youngGroup && num(youngGroup[1]) >= 2) {
+    const ageWords: Record<string, number> = { five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12, thirteen: 13, fourteen: 14, fifteen: 15, sixteen: 16, seventeen: 17 };
+    const age = youngGroup[3] ? 14 : Number(youngGroup[2]) || ageWords[youngGroup[2]] || 10;
+    draft.companions = age < 13 ? "family" : "friends";
+    draft.participants = Math.min(20, num(youngGroup[1]) + (age < 13 ? 1 : 0));
+  }
   // "Just me and my roommate" names someone else, so it isn't a solo outing.
   if (
-    /\b(solo|by myself|alone|just me|me time|on my own)\b/.test(text) &&
+    (/\b(solo|by myself|alone|just me|me time|on my own|treat myself|for myself)\b/.test(text) ||
+      // "A walk with my dog" and nobody else.
+      (/\b(?:with|and) my (?:dog|pup|puppy|doggo)\b/.test(text) &&
+        !/\b(we|us|our|friends?|partner|wife|husband|girlfriend|boyfriend|family|kids|mom|dad)\b/.test(text))) &&
     !/\b(?:just )?me and (?:my|a|the)\b/.test(text)
   ) {
     draft.companions = "solo";
@@ -426,7 +445,7 @@ export function interpret(input: string, now: DateTime): Draft {
   ) {
     draft.budgetLevel = "low";
   } else if (
-    /\b(splurge|fancy|treat (?:her|him|them|ourselves|myself)|luxur\w*|bougie|upscale|high[- ]end|money (?:isn'?t|is not|is no) (?:an )?(?:issue|object|problem)|no budget|whatever it costs|go all out|all out)\b/.test(
+    /\b(splurge|fancy|treat (?:her|him|them|ourselves|myself)|luxur\w*|bougie|upscale|high[- ]end|money(?:'?s| is)? (?:isn'?t |is not |not |no )?(?:an )?(?:issue|object|problem)|spare no expense|(?:price|cost|money) (?:doesn'?t|does not) matter|somewhere (?:really )?special|no budget|whatever it costs|go all out|all out)\b/.test(
       text,
     )
   ) {
