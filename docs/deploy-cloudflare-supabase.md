@@ -25,7 +25,7 @@ your Cloudflare address is not `https://whimway.pages.dev`.
 
 1. Supabase → your avatar → **Account preferences → Access Tokens** → **Generate new token** (name: `github-whimway`). Copy it.
 2. GitHub → `Hearthlane/Whimway` → **Settings → Secrets and variables → Actions → New repository secret**: name `SUPABASE_ACCESS_TOKEN`, paste the token.
-3. GitHub → **Actions → Deploy API to Supabase → Run workflow** (branch `guided-planner`). After that it redeploys on every push.
+3. GitHub → **Actions → Deploy API to Supabase → Run workflow** (branch `main`). After that it redeploys on every push.
 4. Check `https://studvwvuoqdsevlhwofw.supabase.co/functions/v1/api/status`. You want `"places":true`, `"ai":true`, `"demo":false`.
 
 ## 3. The website (Cloudflare Workers)
@@ -35,7 +35,7 @@ Cloudflare dashboard → **Compute → Workers & Pages → Create** → **Import
 - **Project name:** `whimway`
 - **Build command:** `npm run build:cloudflare`
 - **Deploy command:** `npx wrangler deploy`
-- **Advanced settings → Root directory:** `mobile`, and **Production branch:** `guided-planner`
+- **Advanced settings → Root directory:** `mobile`, and **Production branch:** `main`
 
 `mobile/wrangler.jsonc` does the rest. `mobile/worker/index.js` serves the app and forwards `/api/*` to Supabase, presenting the app's canonical origin, so the site works from whatever `*.workers.dev` address Cloudflare gives it.
 
