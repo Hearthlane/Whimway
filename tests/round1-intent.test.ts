@@ -45,3 +45,46 @@ describe("plain asks people really type", () => {
     expect(plan("quiet afternoon alone with a book").interests).toContain("Relaxation");
   });
 });
+
+describe("second round of everyday asks", () => {
+  it("'tomorrow at 2' starts at 2 pm, and a little brother makes it a family outing for two", () => {
+    const r = plan("something to do with my little brother tomorrow at 2");
+    expect(r.date).toBe("2026-11-22");
+    expect(r.startTime).toBe("14:00");
+    expect(r.companions).toBe("family");
+    expect(r.participants).toBe(2);
+  });
+
+  it("'at 8' is morning unless the words say evening, and a group size is never a time", () => {
+    expect(plan("breakfast tomorrow at 8").startTime).toBe("08:00");
+    expect(plan("drinks tomorrow at 8").startTime).toBe("20:00");
+    expect(plan("dinner for 4 friends tomorrow").startTime).toBe("18:30");
+  });
+
+  it("a late lunch is mid-afternoon, not late at night", () => {
+    expect(plan("late lunch and a museum tomorrow").startTime).toBe("14:00");
+  });
+
+  it("'after work' starts at 5:30, and '90 minutes' is the length", () => {
+    const r = plan("quick 90 minute hang after work tomorrow");
+    expect(r.startTime).toBe("17:30");
+    expect(r.duration).toBe(90);
+    expect(r.fixedLength).toBe(true);
+  });
+
+  it("a family day starts in the daytime", () => {
+    expect(plan("family day tomorrow with grandparents").startTime).toBe("11:00");
+  });
+
+  it("'money isn't an issue' raises the budget", () => {
+    expect(plan("anniversary, money isn't an issue").budget).toBeGreaterThan(plan("anniversary").budget);
+  });
+});
+
+describe("what the outing is for", () => {
+  it("a show, a concert or comedy counts as arts and culture", () => {
+    for (const text of ["dinner and then a show", "a concert friday", "comedy night with friends"])
+      expect(plan(text).interests, text).toContain("Arts & culture");
+    expect(plan("play games with friends").interests).not.toContain("Arts & culture");
+  });
+});

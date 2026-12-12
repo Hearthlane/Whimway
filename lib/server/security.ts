@@ -63,7 +63,11 @@ export async function rateLimit(
   )
     throw new AppError(
       "RATE_LIMIT",
-      "You’ve reached the fair-use limit. Try again later.",
+      kind === "generate"
+        ? userId
+          ? `You’ve made today’s ${max} plans. New plans work again tomorrow.`
+          : `You’ve made today’s ${max} plans. Sign in to make more today, or come back tomorrow.`
+        : "You’ve reached the fair-use limit. Try again later.",
       429,
     );
   // Per-network ceiling so rotating install ids cannot multiply a guest's allowance without bound.

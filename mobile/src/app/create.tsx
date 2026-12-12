@@ -436,7 +436,7 @@ function NearMe({ active, onLocated }: { active: boolean; onLocated: (near: { la
         </T>
       </Pressable>
       {state === "denied" ? <Notice icon="map-pin">Location is off for Whimway. Pick an area below, or allow location in Settings.</Notice> : null}
-      {state === "outside" ? <Notice icon="map">Whimway is Greater Toronto–only for now. Pick a GTA area below — more cities soon.</Notice> : null}
+      {state === "outside" ? <Notice icon="map">Whimway plans outings in the Greater Toronto Area for now. Pick an area below to start.</Notice> : null}
       {state === "error" ? <Notice tone="coral" icon="alert-circle">Couldn’t get your location. Pick an area below instead.</Notice> : null}
     </View>
   );

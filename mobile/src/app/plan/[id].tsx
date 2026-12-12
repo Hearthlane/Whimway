@@ -387,7 +387,9 @@ export default function PlanScreen() {
         ) : null}
         <View style={{ flexDirection: "row", gap: space.md, marginTop: space.lg, flexWrap: "wrap", justifyContent: "center" }}>
           <Button kind="soft" label={id === "new" ? "Change request" : "Back"} icon={id === "new" ? "edit-2" : "arrow-left"} onPress={() => (router.canGoBack() ? router.back() : router.replace("/"))} />
-          {final.has(error.code ?? "") ? (
+          {error.code === "RATE_LIMIT" && !store.session ? (
+            <Button label="Sign in" icon="log-in" onPress={() => router.push({ pathname: "/settings", params: { signin: "1" } })} />
+          ) : final.has(error.code ?? "") ? (
             <Button label="Home" icon="home" onPress={() => router.replace("/")} />
           ) : (
             <Button label="Try again" icon="refresh-cw" onPress={() => (id === "new" && !plan ? generate() : hydrate())} />
