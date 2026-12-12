@@ -409,6 +409,21 @@ export function interpret(input: string, now: DateTime): Draft {
     draft.companions = "partner";
     draft.participants = 2;
   }
+  // "A cosy Saturday evening date", "date ideas", "on a date": an outing for two.
+  // Not a calendar date: "pick a date", "the date of the show", "save the date".
+  if (
+    !draft.companions &&
+    (/\b(?:an?|our|on a|for a|for our)\s+(?:[a-z']+\s+){0,3}date\b(?!\s+(?:of|range|format|picker|field|and time|for (?:the|my|our)))/.test(
+      text,
+    ) ||
+      /\bdate (?:ideas?|spots?|plans?|tonight|today|tomorrow|this|on|night out)\b/.test(text) ||
+      /^\s*date\b/.test(text)) &&
+    !/\b(?:pick|choose|set|save|change|move|any|another|a new|the) (?:a |the )?(?:good |new |different )?date\b/.test(text) &&
+    !/\b(?:up to|out of) date\b/.test(text)
+  ) {
+    draft.companions = "partner";
+    draft.participants = 2;
+  }
 
   // Needs
   if (ALCOHOL_FREE_WORDS.test(text)) draft.alcoholFree = true;
