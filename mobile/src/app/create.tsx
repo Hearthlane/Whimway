@@ -1,6 +1,7 @@
-import { router, useLocalSearchParams } from "expo-router";
+import { useFocusEffect, useLocalSearchParams } from "expo-router";
+import { router } from "@/lib/nav";
 import { DateTime } from "luxon";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from "react-native";
 import Animated, { FadeInDown } from "react-native-reanimated";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -87,17 +88,20 @@ export default function Create() {
     store.track("plan_requested", { words: prompt.trim().split(/\s+/).filter(Boolean).length, edited: Object.keys(o).length });
     router.replace("/plan/new");
   };
-  // Web: Escape closes Create, unless a sheet on it already handled the key.
-  useEffect(() => {
-    if (Platform.OS !== "web") return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key !== "Escape" || e.defaultPrevented) return;
-      if (router.canGoBack()) router.back();
-      else router.replace("/");
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, []);
+  // Web: Escape closes Create, unless a sheet on it already handled the key. Only while
+  // Create is the screen in front: it stays mounted under the guide and plan screens.
+  useFocusEffect(
+    useCallback(() => {
+      if (Platform.OS !== "web") return;
+      const onKey = (e: KeyboardEvent) => {
+        if (e.key !== "Escape" || e.defaultPrevented) return;
+        if (router.canGoBack()) router.back();
+        else router.replace("/");
+      };
+      window.addEventListener("keydown", onKey);
+      return () => window.removeEventListener("keydown", onKey);
+    }, []),
+  );
   // Home's first-run "Surprise me" lands here and plans straight away, once the server is known.
   const surprised = useRef(false);
   useEffect(() => {
@@ -386,7 +390,7 @@ function Editors({ field, close, request, o, setO, totalBudget, now }: { field: 
             onLocated={(near) => setO({ ...o, near, areaKey: undefined })}
           />
           {areas.map((a) => (
-            <Pressable key={a.key} accessibilityRole="radio" accessibilityState={{ checked: request.location.name === a.name }} onPress={() => setO({ ...o, areaKey: a.key, near: undefined })} style={[s.areaRow, request.location.name === a.name && { borderColor: color.ink, backgroundColor: color.paper }]}>
+            <Pressable key={a.key} accessibilityRole="radio" accessibilityState={{ checked: request.location.name === a.name }} aria-checked={request.location.name === a.name} onPress={() => setO({ ...o, areaKey: a.key, near: undefined })} style={[s.areaRow, request.location.name === a.name && { borderColor: color.ink, backgroundColor: color.paper }]}>
               <Icon name="map-pin" size={16} tint={request.location.name === a.name ? color.coralText : color.muted} />
               <T v="bodyStrong" style={{ flex: 1 }}>
                 {a.name}

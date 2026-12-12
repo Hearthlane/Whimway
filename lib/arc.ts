@@ -99,7 +99,10 @@ export function arrange(
         (name !== "brunch" || brunchWanted),
     );
   while (left.length) {
-    const meals = left.filter((r) => kind(r) === "meal");
+    // A meal the person picked claims the mealtime before one the planner added.
+    const meals = left
+      .filter((r) => kind(r) === "meal")
+      .sort((a, b) => Number(Boolean(b.locked)) - Number(Boolean(a.locked)));
     const now = windowNow(t);
     // Something that will have closed by the time the meal is over goes first.
     const closing =
@@ -134,6 +137,12 @@ export function arrange(
           left[0]);
     if (next === meals[0] && meals.length) {
       const w = windowNow(t + 60);
+      // When the person picked their restaurant, an extra meal the planner added that would
+      // land outside every mealtime is left out: no hot pot at 11 and their sushi at 2.
+      if (!w && served.size && !next.locked && out.some((r) => r.locked && kind(r) === "meal")) {
+        left.splice(left.indexOf(next), 1);
+        continue;
+      }
       if (w) served.add(w[0] === "brunch" ? "lunch" : w[0]);
     }
     take(next);

@@ -1,4 +1,4 @@
-import { router, useLocalSearchParams } from "expo-router";
+import { Redirect, router, useLocalSearchParams } from "expo-router";
 import { useEffect, useState } from "react";
 import { ScrollView, StyleSheet, View } from "react-native";
 import Animated, { FadeInDown, ZoomIn } from "react-native-reanimated";
@@ -27,7 +27,7 @@ const headlines: Record<string, { title: string; body: string }> = {
  */
 export default function Plus() {
   const { reason, starter } = useLocalSearchParams<{ reason?: string; starter?: string }>();
-  const { profile, setProfile, track, demo, syncEntitlement, session } = useStore();
+  const { profile, setProfile, track, demo, syncEntitlement, session, limits } = useStore();
   const [note, setNote] = useState("");
   const [plan, setPlan] = useState<PlusPlan>("yearly");
   const active = isPlus(profile);
@@ -50,6 +50,9 @@ export default function Plus() {
     leave();
   };
   const price = PRICES[plan];
+  // With Plus switched off on the server (the launch default) everything is free, so there is
+  // nothing to sell: an old link or deep link to this screen goes home instead.
+  if (!limits && !active) return <Redirect href="/" />;
   const perMonth = plan === "yearly" ? (PRICES.yearly.amount / 12).toFixed(2) : PRICES.monthly.amount.toFixed(2);
 
   return (
@@ -97,6 +100,7 @@ export default function Plus() {
                   testID={`plus-${key}`}
                   accessibilityRole="radio"
                   accessibilityState={{ checked: on }}
+                  aria-checked={on}
                   accessibilityLabel={`${p.label}, $${p.amount} per ${p.per}`}
                   onPress={() => {
                     tap("select");

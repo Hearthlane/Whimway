@@ -1,4 +1,4 @@
-import { router } from "expo-router";
+import { router } from "@/lib/nav";
 import { DateTime } from "luxon";
 import { useEffect, useMemo, useState } from "react";
 import { ScrollView, StyleSheet, View } from "react-native";
@@ -65,7 +65,7 @@ export default function Activity() {
                   </View>
                   <View style={{ flex: 1, gap: 2 }}>
                     <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-                      {isNew(item, seenAt) ? <View style={s.dot} accessibilityLabel="New" /> : null}
+                      {isNew(item, seenAt) ? <View style={s.dot} role="img" accessibilityLabel="New" /> : null}
                       <T v="bodyStrong" numberOfLines={2} style={{ flexShrink: 1 }}>
                         {item.title}
                       </T>

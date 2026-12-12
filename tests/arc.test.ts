@@ -97,3 +97,16 @@ describe("places that are never a good stop", () => {
     expect(candidatesFor({ ...(base as object), alcoholFree: true } as never, list).map((p) => p.id)).toEqual(["bowling"]);
   });
 });
+
+describe("meals on a long day", () => {
+  it("the restaurant the person picked takes lunch; a second meal outside any mealtime is dropped", () => {
+    const refs = [ref("lunch", 75), ref("museum", 60), ref("dinner", 75, true)];
+    const out = arrange(refs, places, { startTime: "10:30", date: "2026-11-28", prompt: "" }).map((r) => r.placeId);
+    expect(out).toEqual(["museum", "dinner"]);
+  });
+  it("lunch and dinner both stay when the day reaches dinner time", () => {
+    const refs = [ref("lunch", 75), ref("museum", 240), ref("bowling", 120), ref("dinner", 75)];
+    const out = arrange(refs, places, { startTime: "11:30", date: "2026-11-28", prompt: "" }).map((r) => r.placeId);
+    expect(out.filter((id) => id === "lunch" || id === "dinner")).toHaveLength(2);
+  });
+});

@@ -1,4 +1,5 @@
-import { router, useLocalSearchParams } from "expo-router";
+import { useLocalSearchParams } from "expo-router";
+import { router } from "@/lib/nav";
 import { DateTime } from "luxon";
 import { useMemo, useState } from "react";
 import { ScrollView, StyleSheet, View } from "react-native";
@@ -12,6 +13,7 @@ import { planAround } from "@/home/actions";
 import { PeopleRow, PersonSheet, type Person } from "@/home/People";
 import { PlanCards, TodayCard, endOf, startOf } from "@/home/Plans";
 import { PollCard } from "@/plan/PollCard";
+import { NearYou } from "@/home/NearYou";
 import { Sponsored } from "@/plan/Sponsored";
 import { Button, Icon, Notice, Press, T, Wordmark, type IconName } from "@/ui/kit";
 import { color, font, radius, space } from "@/ui/theme";
@@ -23,6 +25,15 @@ function greeting(name: string) {
   return name ? `${part}, ${name}` : part;
 }
 const tints = [color.mintTint, color.lavenderTint, color.yellowTint, color.coralTint];
+/** One-tap starting points: each opens Create with the words already written. */
+const quick: { key: string; label: string; hint: string; prompt: string; icon: IconName; tint: string }[] = [
+  { key: "tonight", label: "Tonight", hint: "Dinner and something fun", prompt: "Tonight: dinner and something fun nearby", icon: "moon", tint: color.lavenderTint },
+  { key: "weekend", label: "This weekend", hint: "A relaxed afternoon out", prompt: "A relaxed Saturday afternoon out, lunch included", icon: "sun", tint: color.yellowTint },
+  { key: "date", label: "Date night", hint: "Romantic, not too loud", prompt: "A romantic date night for two, somewhere we can talk", icon: "heart", tint: color.coralTint },
+  { key: "friends", label: "With friends", hint: "Games, food, laughs", prompt: "Something fun with three friends: games, food and drinks", icon: "users", tint: color.mintTint },
+  { key: "rainy", label: "Rainy day", hint: "All indoors", prompt: "A cozy rainy-day plan, all indoors", icon: "umbrella", tint: color.lavenderTint },
+  { key: "cheap", label: "Under $25", hint: "Cheap and cheerful", prompt: "A fun outing under $25 each", icon: "dollar-sign", tint: color.mintTint },
+];
 
 /**
  * Home: what's next, the people you go out with, and a feed of ideas. Making a plan lives
@@ -63,7 +74,7 @@ export default function Home() {
           <Wordmark size={22} />
           <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm }}>
             {demo ? (
-              <View style={s.demoPill} accessibilityLabel="Demo mode">
+              <View style={s.demoPill} role="group" accessibilityLabel="Demo mode">
                 <T v="smallStrong" tone={color.warning} style={{ fontSize: 13 }}>
                   Demo data
                 </T>
@@ -127,6 +138,24 @@ export default function Home() {
 
         <TodayCard plans={plans} />
 
+        <Section title="Plan in one tap">
+          <View style={s.quick}>
+            {quick.map((q) => (
+              <Press key={q.label} accessibilityRole="button" accessibilityLabel={`${q.label}: ${q.prompt}`} onPress={() => router.push({ pathname: "/create", params: { starter: q.prompt } })} style={[s.quickTile, { backgroundColor: q.tint }]} scaleTo={0.97} testID={`quick-${q.key}`}>
+                <View style={s.quickIcon}>
+                  <Icon name={q.icon} size={18} />
+                </View>
+                <T v="bodyStrong">{q.label}</T>
+                <T v="small" tone={color.inkSoft} numberOfLines={1}>
+                  {q.hint}
+                </T>
+              </Press>
+            ))}
+          </View>
+        </Section>
+
+        <NearYou />
+
         <PeopleRow onEdit={setEditingPerson} />
 
         {upcoming.length ? (
@@ -137,7 +166,7 @@ export default function Home() {
 
         <Section title="Ideas for you">
           <View style={{ gap: space.md }}>
-            {ideas.map((e, i) => (
+            {ideas.slice(0, 4).map((e, i) => (
               <View key={e.title} style={{ gap: space.md }}>
                 <IdeaCard icon={e.icon} title={e.title} body={`“${e.prompt}”`} tint={tints[i % 4]} onPress={() => router.push({ pathname: "/create", params: { starter: e.prompt } })} />
                 {i === 0 && profile.favourites[0] ? (
@@ -145,9 +174,6 @@ export default function Home() {
                 ) : null}
                 {i === 1 ? <PollCard /> : null}
                 {i === 2 ? <Sponsored surface="home" point={area.center} /> : null}
-                {i === 3 ? (
-                  <IdeaCard testID="home-discover" icon="compass" title="Open near you right now" body={`Food, games, shows and more around ${area.name}.`} tint={color.paper} onPress={() => router.push({ pathname: "/discover", params: { when: "now" } })} />
-                ) : null}
               </View>
             ))}
           </View>
@@ -209,6 +235,9 @@ const s = StyleSheet.create({
   start: { flexDirection: "row", alignItems: "center", gap: space.md, minHeight: 56, paddingLeft: space.lg, paddingRight: 6, borderRadius: radius.pill, backgroundColor: color.paper, borderWidth: 1.5, borderColor: color.line },
   startGo: { width: 44, height: 44, borderRadius: 22, backgroundColor: color.ink, alignItems: "center", justifyContent: "center" },
   sectionRow: { flexDirection: "row", alignItems: "baseline", justifyContent: "space-between" },
+  quick: { flexDirection: "row", flexWrap: "wrap", gap: space.sm },
+  quickTile: { flexBasis: "31%", flexGrow: 1, minWidth: 140, gap: 2, padding: space.md, borderRadius: radius.lg, borderWidth: 1, borderColor: color.line },
+  quickIcon: { width: 34, height: 34, borderRadius: 17, backgroundColor: color.paper, alignItems: "center", justifyContent: "center", marginBottom: 4 },
   idea: { flexDirection: "row", alignItems: "center", gap: space.md, padding: space.lg, borderRadius: radius.lg, borderWidth: 1, borderColor: color.line, minHeight: 84 },
   firstRun: { gap: space.sm, padding: space.xl, borderRadius: radius.xl, backgroundColor: color.yellowTint, borderWidth: 1, borderColor: color.line },
   ideaIcon: { width: 44, height: 44, borderRadius: 22, backgroundColor: color.paper, alignItems: "center", justifyContent: "center" },

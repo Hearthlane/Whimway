@@ -1,4 +1,5 @@
-import { Redirect, router } from "expo-router";
+import { Redirect } from "expo-router";
+import { router } from "@/lib/nav";
 import { Tabs } from "expo-router/js-tabs";
 import { View } from "react-native";
 import { useStore } from "@/lib/store";

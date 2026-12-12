@@ -120,7 +120,7 @@ export function StopCard({
           >
             {photo ? (
               <View>
-                <Image source={photoSrc(photo.name)} style={s.photo} contentFit="cover" transition={250} accessibilityIgnoresInvertColors alt="" />
+                <Image source={photoSrc(photo.name)} style={s.photo} contentFit="cover" transition={250} accessibilityIgnoresInvertColors alt="" accessibilityLabel="" accessible={false} />
                 {photo.authors[0] ? (
                   <View style={s.credit}>
                     <T v="small" tone={color.paper} style={{ fontSize: 13 }}>
@@ -217,7 +217,7 @@ export function StopCard({
         </View>
 
         {nextLeg ? (
-          <View style={s.leg} accessibilityLabel={`Then ${nextLeg.minutes} minutes ${verb}`}>
+          <View style={s.leg} role="group" accessibilityLabel={`Then ${nextLeg.minutes} minutes ${verb}`}>
             <Icon name={mode === "WALK" ? "navigation" : mode === "TRANSIT" ? "git-commit" : "truck"} size={13} tint={color.muted} />
             <T v="small" tone={color.muted}>
               {nextLeg.minutes} min {verb}

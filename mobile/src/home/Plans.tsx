@@ -1,5 +1,5 @@
 import { Image } from "expo-image";
-import { router } from "expo-router";
+import { router } from "@/lib/nav";
 import { startOf, today, whenLabel } from "@shared/today";
 import { Linking, ScrollView, StyleSheet, View } from "react-native";
 import Animated, { FadeInDown } from "react-native-reanimated";
@@ -15,7 +15,7 @@ const photosOf = (e: PlanEntry) => (e.meta.brief?.length ? e.meta.brief.map((b) 
 function Pic({ src, kind, style }: { src?: number; kind: string; style: object }) {
   return src ? (
     <View style={style} aria-hidden importantForAccessibility="no-hide-descendants">
-      <Image source={src} style={StyleSheet.absoluteFill} contentFit="cover" accessibilityIgnoresInvertColors alt="" accessible={false} />
+      <Image source={src} style={StyleSheet.absoluteFill} contentFit="cover" accessibilityIgnoresInvertColors alt="" accessibilityLabel="" accessible={false} />
     </View>
   ) : (
     <View style={[style, { overflow: "hidden" }]}>
@@ -106,7 +106,7 @@ export function TodayCard({ plans }: { plans: Record<string, PlanEntry> }) {
         {t.sub}
       </T>
       {live && t.total ? (
-        <View style={s.progress} accessibilityLabel={`${t.done} of ${t.total} stops done`}>
+        <View style={s.progress} role="progressbar" accessibilityValue={{ min: 0, max: t.total, now: t.done }} accessibilityLabel={`${t.done} of ${t.total} stops done`}>
           {Array.from({ length: t.total }, (_, i) => (
             <View key={i} style={[s.seg, i < t.done ? s.segDone : i === t.done && t.label === "Happening now" ? s.segNow : null]} />
           ))}

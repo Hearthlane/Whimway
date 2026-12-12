@@ -39,7 +39,7 @@ import { providerStats } from "@/lib/server/provider-context";
 import { eventNames } from "@/lib/analytics";
 import { summarize } from "@/lib/metrics";
 import { FREE } from "@/lib/plus";
-import { cuisines, customGroup, groupByKey } from "@/lib/guide";
+import { cuisines, customGroup, groupByKey, mealTime } from "@/lib/guide";
 import {
   AdEvent,
   NewCampaign,
@@ -189,6 +189,18 @@ async function handleGET(request: Request, ctx: Context) {
         },
       });
     }
+    if (path === "photo") {
+      // Photos have their own allowance, like map tiles: a screen shows a dozen at once.
+      await rateLimit(request, "photo");
+      return NextResponse.redirect(
+        await photoUrl(
+          z.string().max(1500).parse(url.searchParams.get("name")),
+          url.searchParams.get("w") === "400" ? 400 : 1000,
+        ),
+        // The browser may reuse the redirect for a while; the photo itself is public.
+        { headers: { "Cache-Control": "private, max-age=3000" } },
+      );
+    }
     await rateLimit(request, "read", (await currentUser())?.id);
     if (path === "sponsored") {
       // At most one clearly labelled placement for a surface; none when no campaign fits.
@@ -281,15 +293,6 @@ async function handleGET(request: Request, ctx: Context) {
         },
       });
     }
-    if (path === "photo")
-      return NextResponse.redirect(
-        await photoUrl(
-          z.string().max(1500).parse(url.searchParams.get("name")),
-          url.searchParams.get("w") === "400" ? 400 : 1000,
-        ),
-        // The browser may reuse the redirect for a while; the photo itself is public.
-        { headers: { "Cache-Control": "private, max-age=3000" } },
-      );
     if (path === "plans") {
       const { db } = await requireUser();
       const { data, error } = await db
@@ -344,7 +347,8 @@ async function handleGET(request: Request, ctx: Context) {
       });
     }
     if (path === "admin/metrics") {
-      // Founder dashboard data. Needs ADMIN_KEY; open only in non-production demo mode.      await rateLimit(request, "write");
+      // Founder dashboard data. Needs ADMIN_KEY; open only in non-production demo mode.
+      await rateLimit(request, "write");
       requireAdmin(request);
       const store = signalStore();
       const [tallies, pollTallies] = await Promise.all([
@@ -545,7 +549,7 @@ async function handlePOST(request: Request, ctx: Context) {
       const options = await planner(data.request, data.demo)
         .withCrowd(await crowdSignals())
         .alternatives(data.request, data.feedback, data.avoid);
-      // A set of options counts as one plan against the monthly allowance, and only the first set.      // A first set counts as one plan; asking for different options (avoid set) does not.
+      // A first set of options counts as one plan; asking for different options (avoid set) does not.
       if (!data.avoid.length)
         await countPlanMade(installOf(request), user?.id).catch(
           () => undefined,
@@ -812,6 +816,10 @@ async function handlePOST(request: Request, ctx: Context) {
             group,
             data.limit,
             data.openFor ?? (cuisines.includes(group) || group.key === "sweet" ? 90 : 120),
+            // A meal on a long outing happens at lunch or dinner, not necessarily at the start.
+            cuisines.includes(group) && !["brunch", "sweet"].includes(group.key)
+              ? mealTime(data.request.startTime, data.request.duration)
+              : undefined,
           ),
       );
     }

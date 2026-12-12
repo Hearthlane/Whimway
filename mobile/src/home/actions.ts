@@ -1,4 +1,4 @@
-import { router } from "expo-router";
+import { router } from "@/lib/nav";
 import { DateTime } from "luxon";
 import { areaByKey } from "@shared/areas";
 import { buildRequest, interpret } from "@shared/intent";

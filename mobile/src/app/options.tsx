@@ -7,7 +7,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { countPlan } from "@shared/plus";
 import type { Itinerary } from "@shared/schema";
 import { api } from "@/lib/api";
-import { modeCopy, money, placeName } from "@/lib/copy";
+import { money, placeName } from "@/lib/copy";
 import { useStore } from "@/lib/store";
 import { Generating, stages } from "@/plan/Generating";
 import { PlaceImage } from "@/plan/PlaceImage";
@@ -101,7 +101,7 @@ export default function Options() {
 
         {options?.map((o, i) => (
           <Animated.View key={o.plan.id} entering={FadeInDown.delay(80 + i * 110).duration(240)}>
-            <OptionCard option={o} chosen={chosen === o.key} onPick={() => pick(o)} testID={`option-${i}`} />
+            <OptionCard option={o} others={options.filter((x) => x.key !== o.key)} best={i === 0} chosen={chosen === o.key} onPick={() => pick(o)} testID={`option-${i}`} />
           </Animated.View>
         ))}
 
@@ -135,56 +135,94 @@ export default function Options() {
   );
 }
 
-function OptionCard({ option, chosen, onPick, testID }: { option: Option; chosen: boolean; onPick: () => void; testID: string }) {
+function OptionCard({ option, others, best, chosen, onPick, testID }: { option: Option; others: Option[]; best: boolean; chosen: boolean; onPick: () => void; testID: string }) {
   const p = option.plan;
   const zone = p.request.location.timezone;
   const at = (iso: string) => DateTime.fromISO(iso).setZone(zone);
   const start = at(p.stops[0].arrival);
   const end = at(p.stops[p.stops.length - 1].departure);
-  const each = p.cost.high ? `${money(p.cost.low)}–${money(p.cost.high)}${p.cost.unknown ? "+" : ""} each` : p.cost.unknown ? "Price not listed" : "Free";
+  const hours = end.diff(start, "minutes").minutes / 60;
+  const length = hours < 1 ? `${Math.round(hours * 60)} min` : `${Math.round(hours * 2) / 2} hr`;
+  const each = p.cost.high ? `${money(p.cost.low, p.cost.currency)}–${money(p.cost.high, p.cost.currency)}${p.cost.unknown ? "+" : ""}` : p.cost.unknown ? "Price not listed" : "Free";
+  // What sets this option apart: stops the other options don't have.
+  const inAll = new Set(p.stops.map((x) => x.placeId).filter((id) => others.every((o) => o.plan.stops.some((x) => x.placeId === id))));
+  const unique = p.stops.filter((x) => !inAll.has(x.placeId));
+  const hero = unique[0] ?? p.stops[0];
+  const pitch = unique.length ? `Adds ${unique.map((x) => placeName(x.place.name)).join(" and ")}` : others.length ? "Just the essentials, nothing extra" : "";
   return (
-    <Press testID={testID} accessibilityRole="button" accessibilityLabel={`${option.label}: ${p.stops.map((s) => s.place.name).join(", ")}`} scaleTo={0.985} onPress={onPick} style={[s.card, chosen && s.cardOn]}>
-      <View style={s.photos}>
-        {p.stops.slice(0, 4).map((stop) => (
-          <PlaceImage key={stop.placeId} place={stop.place} style={s.photo} />
-        ))}
-        {chosen ? (
-          <Animated.View entering={ZoomIn.duration(180)} style={s.check}>
-            <Icon name="check" size={16} tint={color.paper} />
-          </Animated.View>
-        ) : null}
-      </View>
-      <View style={s.cardBody}>
-        <View style={s.head}>
-          <T v="title" style={{ flex: 1, fontSize: 22, lineHeight: 26 }}>
-            {option.label}
-          </T>
-          <T v="smallStrong" tone={color.muted}>
-            {start.toFormat("h:mm")}–{end.toFormat("h:mm a")}
-          </T>
-        </View>
-        <View style={{ gap: 6 }}>
-          {p.stops.map((stop) => (
-            <View key={stop.placeId} style={s.line}>
-              <T style={s.time}>{at(stop.arrival).toFormat("h:mm")}</T>
-              <T v="body" numberOfLines={1} style={{ flex: 1 }}>
-                {placeName(stop.place.name)}
-              </T>
+    <View style={[s.card, chosen && s.cardOn, best && !chosen && s.cardBest]} testID={testID}>
+      <Press accessibilityRole="button" accessibilityLabel={`${option.label}. ${pitch}. ${p.stops.map((x) => x.place.name).join(", ")}`} scaleTo={0.99} onPress={onPick}>
+        <View style={s.hero}>
+          <PlaceImage place={hero.place} style={StyleSheet.absoluteFill} />
+          {best ? (
+            <View style={s.badge}>
+              <Icon name="star" size={13} tint={color.ink} />
+              <T v="smallStrong">Best match</T>
             </View>
-          ))}
+          ) : null}
+          {chosen ? (
+            <Animated.View entering={ZoomIn.duration(180)} style={s.check}>
+              <Icon name="check" size={16} tint={color.paper} />
+            </Animated.View>
+          ) : null}
         </View>
-        <View style={s.facts}>
-          <T v="small" tone={color.muted}>
-            {each}
-          </T>
-          <View style={s.dot} />
-          <T v="small" tone={color.muted}>
-            {(p.totalMeters / 1000).toFixed(1)} km {modeCopy[p.request.mode].label.toLowerCase()}
-          </T>
+        <View style={s.cardBody}>
+          <View style={{ gap: 2 }}>
+            <T v="title" style={{ fontSize: 22, lineHeight: 27 }}>
+              {option.label}
+            </T>
+            {pitch ? (
+              <T v="small" tone={color.muted} numberOfLines={2}>
+                {pitch}
+              </T>
+            ) : null}
+          </View>
+          <View style={s.stats}>
+            <Stat icon="clock" value={length} label={`from ${start.toFormat("h:mm")}`} />
+            <Stat icon="map-pin" value={`${p.stops.length} stops`} label={`${(p.totalMeters / 1000).toFixed(1)} km total`} />
+            <Stat icon="credit-card" value={each} label="per person" />
+          </View>
+          <View style={{ gap: 6 }}>
+            {p.stops.map((stop) => {
+              const fresh = !inAll.has(stop.placeId) && others.length > 0;
+              return (
+                <View key={stop.placeId} style={s.line}>
+                  <T style={[s.time, !fresh && others.length > 0 && { color: color.muted }]}>{at(stop.arrival).toFormat("h:mm")}</T>
+                  <T v={fresh ? "bodyStrong" : "body"} tone={fresh || !others.length ? color.ink : color.muted} numberOfLines={1} style={{ flex: 1 }}>
+                    {placeName(stop.place.name)}
+                  </T>
+                  {fresh ? (
+                    <View style={s.newTag}>
+                      <T v="smallStrong" style={{ fontSize: 13 }}>
+                        Only here
+                      </T>
+                    </View>
+                  ) : null}
+                </View>
+              );
+            })}
+          </View>
+          {p.issues.some((x) => x.severity === "error") ? <Notice icon="alert-circle">{p.issues.find((x) => x.severity === "error")!.message}</Notice> : null}
         </View>
-        {p.issues.some((i) => i.severity === "error") ? <Notice icon="alert-circle">{p.issues.find((i) => i.severity === "error")!.message}</Notice> : null}
+      </Press>
+      <View style={s.cta}>
+        <Button kind={chosen || best ? "dark" : "soft"} label={chosen ? "Opening…" : "Choose this plan"} icon="arrow-right" onPress={onPick} testID={`${testID}-choose`} />
       </View>
-    </Press>
+    </View>
+  );
+}
+
+function Stat({ icon, value, label }: { icon: "clock" | "map-pin" | "credit-card"; value: string; label: string }) {
+  return (
+    <View style={s.stat}>
+      <Icon name={icon} size={14} tint={color.muted} />
+      <T v="smallStrong" numberOfLines={1}>
+        {value}
+      </T>
+      <T v="small" tone={color.muted} numberOfLines={1}>
+        {label}
+      </T>
+    </View>
   );
 }
 
@@ -194,15 +232,17 @@ const s = StyleSheet.create({
   body: { padding: space.xl, paddingTop: space.md, gap: space.lg, maxWidth: 560, width: "100%", alignSelf: "center", paddingBottom: space.xxxl },
   card: { borderRadius: radius.xl, backgroundColor: color.paper, borderWidth: 1.5, borderColor: color.line, overflow: "hidden" },
   cardOn: { borderColor: color.ink, ...shadow.card },
-  photos: { flexDirection: "row", height: 96, gap: 2 },
-  photo: { flex: 1, backgroundColor: color.line },
+  cardBest: { borderColor: color.coral },
+  hero: { height: 128, backgroundColor: color.line },
+  badge: { position: "absolute", top: space.sm, left: space.sm, flexDirection: "row", alignItems: "center", gap: 4, paddingHorizontal: 10, paddingVertical: 4, borderRadius: radius.pill, backgroundColor: color.coral },
+  stats: { flexDirection: "row", gap: space.sm },
+  stat: { flex: 1, gap: 2, padding: space.sm, borderRadius: radius.md, backgroundColor: color.canvas },
+  newTag: { paddingHorizontal: 8, paddingVertical: 2, borderRadius: radius.pill, backgroundColor: color.yellowTint },
+  cta: { paddingHorizontal: space.lg, paddingBottom: space.lg },
   check: { position: "absolute", top: space.sm, right: space.sm, width: 28, height: 28, borderRadius: 14, backgroundColor: color.ink, alignItems: "center", justifyContent: "center" },
   cardBody: { padding: space.lg, gap: space.md },
-  head: { flexDirection: "row", alignItems: "baseline", gap: space.md },
   line: { flexDirection: "row", alignItems: "baseline", gap: space.md },
   time: { width: 44, fontFamily: font.bodyBold, fontSize: 14, color: color.ink, fontVariant: ["tabular-nums"] },
-  facts: { flexDirection: "row", alignItems: "center", gap: 6 },
-  dot: { width: 3, height: 3, borderRadius: 1.5, backgroundColor: color.faint },
   refine: { gap: space.md, marginTop: space.md, paddingTop: space.xl, borderTopWidth: 1, borderTopColor: color.line },
   chips: { flexDirection: "row", flexWrap: "wrap", gap: space.sm },
   input: { minHeight: 96, borderRadius: radius.md, borderWidth: 1.5, borderColor: color.line, backgroundColor: color.paper, padding: space.md, fontFamily: font.body, fontSize: 16, color: color.ink, textAlignVertical: "top", lineHeight: 22 },

@@ -128,7 +128,8 @@ export function Home() {
         </div>
         <motion.div
           className="hero-visual"
-          initial={reducedMotion ? false : { opacity: 0, y: 12 }}
+          // Same start on server and client (no hydration mismatch); reduced motion just skips the animation.
+          initial={{ opacity: 0, y: 12 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: reducedMotion ? 0 : 0.45 }}
         >
