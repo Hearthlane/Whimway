@@ -107,8 +107,23 @@ export function score(
     request?.budget !== undefined &&
     p.price.high !== null &&
     p.price.high > request.budget;
+  // A big romantic night (an anniversary at $100 a head) wants a proper meal,
+  // not the quick, cheap counter that suits an ordinary evening.
+  const splurge =
+    request?.budget !== undefined &&
+    request.budget >= 90 &&
+    (request.vibes ?? []).includes("romantic") &&
+    isEatery(p) &&
+    p.price.high !== null
+      ? p.price.high < request.budget * 0.3
+        ? -0.6
+        : p.price.high >= request.budget * 0.5
+          ? 0.3
+          : 0
+      : 0;
   // Community sentiment nudges (±0.3 max); it never overrides constraints or the user's own taste.
   return (
+    splurge +
     quality(p) +
     crowdFor(p, crowd) * 0.3 +
     taste * 0.15 +

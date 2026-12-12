@@ -470,7 +470,7 @@ export function interpret(input: string, now: DateTime): Draft {
   } else if (FREE_WORDS.test(text)) {
     draft.free = true;
   } else if (
-    /\b(cheap|broke|budget[- ]friendly|low[- ]cost|inexpensive|affordable|(?:nothing|not) (?:too |that |very |super )?(?:expensive|pricey|spendy)|frugal|nothing fancy|not (?:too |that |very )?fancy|no frills|no-frills|casual)\b/.test(
+    /\b(cheap|broke|budget[- ]friendly|on a (?:tight |small |strict )?budget|low[- ]cost|inexpensive|affordable|(?:nothing|not) (?:too |that |very |super )?(?:expensive|pricey|spendy)|frugal|nothing fancy|not (?:too |that |very )?fancy|no frills|no-frills|casual)\b/.test(
       text,
     )
   ) {
