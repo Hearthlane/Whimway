@@ -238,7 +238,7 @@ export function findMidpoint(text: string): Area | undefined {
   if (!a || !b) return undefined;
   return {
     key: `between-${a.area.key}-${b.area.key}`,
-    name: `Between ${a.area.name} and ${b.area.name}`,
+    name: `Halfway between ${a.area.name} and ${b.area.name}`,
     city: a.area.city,
     center: {
       lat: Math.round(((a.area.center.lat + b.area.center.lat) / 2) * 1e5) / 1e5,

@@ -20,7 +20,7 @@ describe("round 15: meeting halfway", () => {
     const b = distance(r.location.center, beaches);
     expect(Math.abs(a - b)).toBeLessThan(200);
     expect(r.location.name).toBe(
-      "Between Midtown (Yonge & Eglinton) and The Beaches",
+      "Halfway between Midtown (Yonge & Eglinton) and The Beaches",
     );
     expect(r.companions).toBe("friends");
     expect(r.participants).toBe(2);
