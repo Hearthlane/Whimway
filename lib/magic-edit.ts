@@ -101,6 +101,10 @@ function referenced(text: string, stops: EditStop[]) {
   for (const [re, at] of ordinals)
     if (re.test(text))
       hits.add(Math.max(0, Math.min(stops.length - 1, at(stops.length))));
+  // "The last two", "the first two".
+  const two = text.match(/\b(first|last)\s+(?:two|2)\b/);
+  if (two && stops.length > 2)
+    (two[1] === "first" ? [0, 1] : [stops.length - 2, stops.length - 1]).forEach((i) => hits.add(i));
   for (const [ref, types] of categoryRefs)
     for (const m of text.matchAll(new RegExp(ref.source, "g"))) {
       // "The market" is Kensington Market, not every place with "shop" in its type.
@@ -147,7 +151,7 @@ function modeAsked(text: string) {
 }
 
 const KNOWN =
-  /\b(add|remove|drop|skip|cut|swap|replace|change|switch|instead|different|new|another|more|less|cheaper|expensive|budget|free|indoors?|inside|rain|cold|walk\w*|closer|shorter|longer|earlier|later|first|last|start|end|before|after|move|keep|romantic|fun|quiet|calm|chill|lively|cozy|fancy|fancier|nice|dinner|lunch|brunch|breakfast|food|eat|drinks?|bar|coffee|dessert|ice cream|sweet|museum|gallery|park|movie|show|shop\w*|game|arcade|bowling|karaoke|sushi|pizza|tacos?|view|surprise|everything|stop|place|sober|alcohol|drink\w*|booze|bars|been|closed|ate|eaten|hungry|time|halal|vegetarian|vegan|kids?|kid[- ]?friendly|family)\b/;
+  /\b(add|remove|drop|skip|cut|swap|replace|change|switch|instead|different|new|another|more|less|cheaper|expensive|budget|free|indoors?|inside|rain|cold|walk\w*|closer|shorter|longer|earlier|later|first|last|start|end|before|after|move|keep|romantic|fun|quiet|calm|chill|lively|cozy|fancy|fancier|nice|dinner|lunch|brunch|breakfast|food|eat|drinks?|bar|coffee|dessert|ice cream|sweet|museum|gallery|park|movie|show|shop\w*|game|arcade|bowling|karaoke|sushi|pizza|tacos?|view|surprise|everything|stop|place|sober|alcohol|drink\w*|booze|bars|been|closed|ate|eaten|hungry|time|touristy|local|gems?|sooner|halal|vegetarian|vegan|kids?|kid[- ]?friendly|family)\b/;
 /** Whether an instruction has anything in it to act on. */
 function understood(text: string, stops: EditStop[]) {
   return (
@@ -227,6 +231,30 @@ function reorder(
       const o = idx.filter((x) => x !== a);
       o.splice(o.indexOf(b), 0, a);
       return { order: o, summary: `Putting ${label(a)} before ${label(b)}; same places, new times.` };
+    }
+  }
+  // "Swap the last two", "switch the first two": their order, unless they say what for.
+  const pair = text.match(/\b(?:swap|switch|flip)\s+(?:the\s+)?(first|last)\s+(?:two|2)(?:\s+stops)?\b/);
+  if (pair && !/\b(for|with)\b/.test(text) && n >= 2) {
+    const a = pair[1] === "first" ? 0 : n - 2;
+    const o = [...idx];
+    [o[a], o[a + 1]] = [o[a + 1], o[a]];
+    return { order: o, summary: `Swapping ${label(a)} and ${label(a + 1)}; same places, new times.` };
+  }
+  // "Make dinner earlier", "have the museum later": one place up or down the order.
+  const nudge =
+    text.match(/\b(?:make|have|do|move|put)\s+(?:the\s+)?([a-z0-9 &'-]{2,40}?)\s+(earlier|later|sooner)\b/) ??
+    text.match(/\b(eat|dinner|lunch|brunch|food)\s+(earlier|later|sooner)\b/);
+  if (nudge) {
+    const i = subject(nudge[1]);
+    if (i !== undefined) {
+      const up = nudge[2] !== "later";
+      if (up ? i === 0 : i === n - 1)
+        return { order: idx, summary: `${label(i)} is already ${up ? "first" : "last"}.` };
+      return {
+        order: moveTo(i, up ? i - 1 : i + 1),
+        summary: `Moving ${label(i)} ${up ? "earlier" : "later"}; same places, new times.`,
+      };
     }
   }
   if (/\b(swap|switch|reverse|flip) the order\b/.test(text)) {
@@ -395,7 +423,7 @@ function interpret(
   }
   // "Start an hour later", "push it back 30 minutes", "start at 7": same stops, new start.
   const shift = text.match(
-    /\b(?:start(?:ing)?|begin|leave|head out|push (?:it|everything|the (?:whole )?plan)(?: all)?|move (?:it|everything|the (?:whole )?plan)(?: all)?|shift (?:it|everything))\s+(?:back\s+|up\s+)?(?:by\s+)?(an? hour and a half|half an hour|an? hour|\d+(?:\.\d+)?\s*(?:hours?|hrs?|h|minutes?|mins?)|a bit|a little)?\s*(later|earlier|back|forward|up)\b/,
+    /\b(?:start(?:ing)?|begin|leave|head out|push (?:it|everything|the (?:whole )?plan)(?: all)?|make (?:it|everything|the (?:whole )?plan)(?: all)?|move (?:it|everything|the (?:whole )?plan)(?: all)?|shift (?:it|everything))\s+(?:back\s+|up\s+)?(?:by\s+)?(an? hour and a half|half an hour|an? hour|\d+(?:\.\d+)?\s*(?:hours?|hrs?|h|minutes?|mins?)|a bit|a little)?\s*(later|earlier|back|forward|up)\b/,
   );
   const startAt = text.match(/\b(?:start|begin|leave|head out)\s+(?:at|around|from)\s+(\d{1,2})(?::(\d{2}))?\s*(am|pm)?\b|\b(?:start|begin)\s+(?:at\s+)?(noon|midday)\b/);
   if ((shift || startAt) && request.startTime) {
@@ -715,6 +743,24 @@ function interpret(
       action: `${forKids ? "Children are coming: choose places that welcome kids" : "No alcohol: choose places that aren't about drinking"}, keeping the same mood. User request: "${instruction.trim().slice(0, 200)}".`,
       patch,
       summary: `Swapping ${names(targets)} for ${forKids ? "something kid-friendly" : "somewhere that isn't a bar"}; the rest stays.${lockedNote}`,
+    };
+  }
+
+  // "Less touristy", "hidden gems": swap the big attractions for local favourites.
+  if (/\b(less touristy|not touristy|too touristy|touristy|more local|like a local|hidden gems?|off the beaten (?:path|track)|less (?:famous|mainstream|obvious))\b/.test(text)) {
+    if (!targets.length)
+      targets = all.filter((i) =>
+        /tourist_attraction|aquarium|amusement|observation|landmark|zoo/.test(stops[i].types.join(" ")) ||
+        /\b(tower|aquarium|landmark|attraction)\b/i.test(`${stops[i].name} ${stops[i].category}`),
+      );
+    if (!targets.length) targets = all.slice(-1);
+    return {
+      kind: "replace",
+      unlock: [...named],
+      targets,
+      action: `Prefer local favourites and smaller independent places over famous tourist attractions. User request: "${instruction.trim().slice(0, 200)}".`,
+      patch,
+      summary: `Swapping ${names(targets)} for local favourites; the rest stays.${lockedNote}`,
     };
   }
 
