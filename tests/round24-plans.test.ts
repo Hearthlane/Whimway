@@ -30,4 +30,8 @@ describe("Round 24: plans that fit the occasion", () => {
     const room = gtaCatalog.find((p) => /escape/i.test(`${p.name} ${p.category}`))!;
     expect(score(room, { participants: 1 })).toBeLessThan(score(room, { participants: 4 }));
   });
+  it("someone who just moved here plans for one", () => {
+    expect(ask("I just moved here, what should I see first")).toMatchObject({ participants: 1, companions: "solo" });
+    expect(ask("we just moved here, what should we see first").participants).toBe(2);
+  });
 });

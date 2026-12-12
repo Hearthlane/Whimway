@@ -320,6 +320,9 @@ export function interpret(input: string, now: DateTime): Draft {
   // "Just me and my roommate" names someone else, so it isn't a solo outing.
   if (
     (/\b(solo|by myself|alone|just me|me time|on my own|treat myself|for myself)\b/.test(text) ||
+      // "I just moved here" with nobody else named: one newcomer finding their feet.
+      (/\bi(?:'ve| have)? (?:just |recently )?moved (?:here|to)\b/.test(text) &&
+        !/\b(we|us|our|my (?:wife|husband|partner|girlfriend|boyfriend|family|kids))\b/.test(text)) ||
       // "A walk with my dog" and nobody else.
       (/\b(?:with|and) my (?:dog|pup|puppy|doggo)\b/.test(text) &&
         !/\b(we|us|our|friends?|partner|wife|husband|girlfriend|boyfriend|family|kids|mom|dad)\b/.test(text))) &&
