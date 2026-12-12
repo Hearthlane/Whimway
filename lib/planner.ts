@@ -1285,9 +1285,12 @@ export class Planner {
       const variant: PlanRequest = {
         ...base,
         interests: picked && added > 0 ? around : base.interests,
-        budget: picked
-          ? Math.max(base.budget, pickedCost + added * 20)
-          : base.budget,
+        // Room left in the person's budget goes to the added stops. Only when their picks
+        // already use all of it do the added stops get a small allowance on top.
+        budget:
+          picked && pickedCost >= base.budget
+            ? pickedCost + added * 20
+            : base.budget,
         pace: shape.pace,
         // "Pack in more" may run longer, but only when no length or end time was given.
         duration: base.fixedLength
@@ -1334,6 +1337,38 @@ export class Planner {
             rebuilt.stops.filter((s) => shownPaid.has(s.placeId)).length <= 1
           )
             plan = rebuilt;
+        }
+        // The picks left room in the budget but an added stop went past it: try again
+        // without the added stops that cost the most, so the extra is something that fits.
+        if (picked && pickedCost < base.budget && plan.cost.high > base.budget) {
+          const room = base.budget - pickedCost;
+          const tooDear = plan.stops
+            .filter(
+              (s) =>
+                !request.anchorPlaceIds.includes(s.placeId) &&
+                (s.place.price.high ?? 0) > room / Math.max(1, added),
+            )
+            .map((s) => s.placeId);
+          if (tooDear.length) {
+            const cheaper = await this.generate(
+              {
+                ...variant,
+                budget: base.budget,
+                excludedPlaceIds: [
+                  ...new Set([...variant.excludedPlaceIds, ...tooDear]),
+                ].slice(0, 100),
+              },
+              undefined,
+              action,
+            ).catch(() => undefined);
+            if (
+              cheaper &&
+              cheaper.cost.high <= base.budget &&
+              cheaper.stops.length > request.anchorPlaceIds.length &&
+              cheaper.stops.length >= plan.stops.length - 1
+            )
+              plan = cheaper;
+          }
         }
         const ids = plan.stops
           .map((s) => s.placeId)

@@ -49,7 +49,7 @@ the running app); the commit is in brackets. Open items are all P3 or need the o
 - [x] Hydration mismatch on the Next home hero with reduced motion (71896a7)
 - [x] `next-env.d.ts` tracked but rewritten by every `next dev` (3c4ef5e)
 - [x] Garbled duplicate comment in guide/plans (0e9bd45)
-- [ ] "With something extra" options can go over budget (warning shown) — IDEAS.md #1
+- [x] "With something extra" options can go over budget (warning shown) — IDEAS.md #1 (round 29: the extra fits when the picks leave room; an option past the budget now says so)
 - [ ] Long days built around picks can end mid-afternoon — IDEAS.md #2
 - [ ] Retry path can put the picked restaurant after lunchtime — IDEAS.md #3
 - [x] Long venue names ("… - DOWNTOWN TORONTO - EATON") in summaries — IDEAS.md #4 (round 27)
