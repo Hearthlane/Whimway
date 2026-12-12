@@ -790,6 +790,7 @@ export class Planner {
         types: places[i].types,
         priceHigh: places[i].price.high,
         travel: i ? distance(places[i - 1].point, places[i].point) : 0,
+        wheelchair: places[i].wheelchairAccessible,
       })),
       spec.request,
     );
@@ -856,7 +857,12 @@ export class Planner {
       return { plan, op, changed: [] };
     }
     if (op.kind === "reorder") {
-      if (!op.mealAt && !op.patch?.mode && op.order?.every((v, i) => v === i))
+      if (
+        !op.mealAt &&
+        !op.stretch &&
+        !Object.keys(op.patch ?? {}).length &&
+        op.order?.every((v, i) => v === i)
+      )
         throw new AppError(
           "NOTHING_TO_CHANGE",
           op.summary || "That’s already the order.",
@@ -884,11 +890,17 @@ export class Planner {
         }
         order = best;
       }
+      // "More time at the market": that stop's visit changes, 15 minutes to 4 hours.
+      const stops = spec.stops.map((st, i) =>
+        op.stretch?.index === i
+          ? { ...st, minutes: Math.max(15, Math.min(240, st.minutes + op.stretch.minutes)) }
+          : st,
+      );
       plan = await this.edit({
         ...spec,
-        // "We'll drive" arrives here as the same order with a new travel mode.
-        request: op.patch?.mode ? { ...spec.request, mode: op.patch.mode } : spec.request,
-        stops: order.map((i) => spec.stops[i]),
+        // "We'll drive", "start an hour later" arrive here as the same order with a new request.
+        request,
+        stops: order.map((i) => stops[i]),
       });
       return { plan, op, changed: [] };
     }

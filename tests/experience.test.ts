@@ -304,6 +304,19 @@ describe("GTA demo planning end-to-end", () => {
     expect(edited.request.mode).toBe("DRIVE");
     expect(edited.stops.map((s) => s.placeId)).toEqual(plan.stops.map((s) => s.placeId));
   });
+  it("magic edit 'start 15 minutes later' and 'more time at' keep every stop", async () => {
+    const r = { ...make("relaxed afternoon with a museum and coffee downtown"), startTime: "13:00" };
+    const plan = await planner(r).generate(r);
+    const later = await planner(r).magicEdit(plan, "start 15 minutes later");
+    const [h, m] = plan.request.startTime.split(":").map(Number);
+    const t = h * 60 + m + 15;
+    const want = `${String(Math.floor(t / 60)).padStart(2, "0")}:${String(t % 60).padStart(2, "0")}`;
+    expect(later.plan.request.startTime).toBe(want);
+    expect(later.plan.stops.map((s) => s.placeId)).toEqual(plan.stops.map((s) => s.placeId));
+    const name = plan.stops[0].place.name.toLowerCase();
+    const longer = await planner(r).magicEdit(plan, `spend more time at ${name}`);
+    expect(longer.plan.stops[0].minutes).toBe(plan.stops[0].minutes + 30);
+  });
   it("magic edit replaces only the targeted stop and keeps the rest verbatim", async () => {
     const r = make("romantic dinner night with my partner downtown");
     const p = planner(r);
