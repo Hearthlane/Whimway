@@ -116,7 +116,7 @@ const vibeWords: [Vibe, RegExp][] = [
 const interestWords: [Interest, RegExp][] = [
   [
     "Food & drinks",
-    /\b(dinner|lunch|brunch|breakfast|food|eat|caf[eé]s?|coffee|dessert|ice cream|drinks?|cocktails?|restaurant|bakery|bite)(?![a-z])/,
+    /\b(dinner|lunch|brunch|breakfast|food|foodie|eat|eats|caf[eé]s?|coffee|dessert|ice cream|drinks?|cocktails?|restaurant|bakery|bite)(?![a-z])/,
   ],
   ["Shopping", /\b(shop\w*|thrift\w*|market|boutique|vintage|mall)(?![a-z])/],
   [
@@ -125,7 +125,7 @@ const interestWords: [Interest, RegExp][] = [
   ],
   [
     "Outdoors",
-    /\b(outdoor\w*|park|nature|hike|hiking|trail|waterfront|beach|picnic|garden|sunset|a walk|stroll\w*|walk around)(?![a-z])/,
+    /\b(outdoor\w*|park|nature|hike|hiking|trail|waterfront|beach|picnic|garden|sunset|a (?:long |nice |little |short |good )?walk|go for a walk|stroll\w*|walk around|views?|scenic|lookouts?|skyline)(?![a-z])/,
   ],
   [
     "Arts & culture",
@@ -243,12 +243,16 @@ export function interpret(input: string, now: DateTime): Draft {
     ) ?? text.match(new RegExp(`\\b${NUM}\\s+(?:of us|people|adults)\\b`));
   if (group && num(group[1]) >= 1)
     draft.participants = Math.min(20, num(group[1]));
-  if (/\b(solo|by myself|alone|just me|me time|on my own)\b/.test(text)) {
+  // "Just me and my roommate" names someone else, so it isn't a solo outing.
+  if (
+    /\b(solo|by myself|alone|just me|me time|on my own)\b/.test(text) &&
+    !/\b(?:just )?me and (?:my|a|the)\b/.test(text)
+  ) {
     draft.companions = "solo";
     draft.participants = 1;
   }
   if (
-    /\b(roommate|room mate|coworker|co-worker|colleague|buddy|bestie|best friend)\b/.test(
+    /\b(roommates?|room mates?|coworkers?|co-workers?|colleagues?|buddy|bestie|best friend|teammates?|my team|our team|the team|work team|team (?:outing|building|lunch|dinner|event|social)|work (?:outing|event|party|friends|crew|social))\b/.test(
       text,
     ) &&
     !draft.companions
@@ -269,6 +273,17 @@ export function interpret(input: string, now: DateTime): Draft {
     if (/\b(kids|children)\b/.test(text) && (draft.participants ?? 0) <= adults)
       draft.participants = adults + 2;
   }
+  // "My parents": the two of them and you.
+  if (/\bmy parents\b/.test(text) && draft.companions === "family")
+    draft.participants ??= 3;
+  // Children or teenagers along: leave out bars, unless they said it's adults only.
+  if (
+    /\b(kids?|children|child|toddlers?|teens?|teenagers?|teenage|grandkids|tweens?|(?:[1-9]|1[0-7])[- ]?(?:year[- ]olds?|yr[- ]olds?|yo)|(?:they'?re|he'?s|she'?s) (?:[1-9]|1[0-7]))\b/.test(
+      text,
+    ) &&
+    !/\b(?:no|without) (?:the )?kids\b|\b(?:kid|child)[- ]free\b|\badults? only\b/.test(text)
+  )
+    draft.alcoholFree = true;
   // One child or parent named ("my 15 year old daughter"): the two of you.
   const kids = text.match(
     new RegExp(`\\b${NUM}\\s+(?:kids|children|grandkids|grandchildren)\\b`),
@@ -460,8 +475,11 @@ export function interpret(input: string, now: DateTime): Draft {
       const soon = roundUp(local.plus({ minutes: 45 }));
       // A clock time that has passed today ("lunch at noon", said at 4 pm) means tomorrow,
       // never a quiet change of hour.
+      // A meal that's over for today ("brunch", asked at 4 pm) means that meal tomorrow.
+      const over = { morning: 12, brunch: 14, lateLunch: 16 } as Record<string, number>;
+      const mealOver = !day && !clock && partOfDay && over[partOfDay] !== undefined && local.hour >= over[partOfDay];
       start =
-        !day && clock
+        (!day && clock) || mealOver
           ? start.plus({ days: 1 })
           : /\b(right now|now|asap)\b/.test(text)
             ? roundUp(local.plus({ minutes: 10 }), 15)
@@ -655,7 +673,14 @@ export function buildRequest(
   const area =
     overrides.area ?? draft.area ?? areaByKey(profile.homeArea) ?? defaultArea;
   const local = now.setZone(area.timezone);
-  const companions = draft.companions ?? profile.companions;
+  // A number of people with nobody named ("for 6 people") is a group, not a date.
+  const companions =
+    draft.companions ??
+    (draft.participants && draft.participants >= 3 && (profile.companions === "partner" || profile.companions === "solo")
+      ? "friends"
+      : draft.participants === 1
+        ? "solo"
+        : profile.companions);
   const participants =
     draft.participants ??
     (companions === "solo"

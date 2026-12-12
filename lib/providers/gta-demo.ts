@@ -1113,6 +1113,11 @@ function relevance(
     )
   )
     s -= 3;
+  if (
+    /\b(gluten|celiac|coeliac)/i.test(req.dietary ?? "") &&
+    /ramen|udon|noodle|pizza|pasta|italian|dumpling|bakery|bagel|brewery/.test(t)
+  )
+    s -= 3;
   // Prefer places close to the centre of the chosen area (or to kept stops on "less walking").
   s -= distance(p.point, near ?? req.area.center) / (near ? 500 : 1500);
   return s;
