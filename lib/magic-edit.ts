@@ -18,6 +18,8 @@ export type EditStop = {
   types: string[];
   priceHigh: number | null;
   travel: number;
+  /** From the place's listing: false means no step-free entrance. */
+  wheelchair?: boolean;
 };
 export type EditOp = {
   kind: "replace" | "remove" | "add" | "reorder" | "endBy" | "noop";
@@ -29,6 +31,8 @@ export type EditOp = {
   order?: number[];
   /** For "reorder": put this meal stop where the plan reaches about this minute of the day. */
   mealAt?: { index: number; minute: number };
+  /** For "reorder": more or less time at one stop ("more time at the market"). */
+  stretch?: { index: number; minutes: number };
   /** Kept stops the person named outright: they asked to change them, so they may. */
   unlock?: number[];
   /** Instruction passed to the selection model, describing what the new stops should be. */
@@ -44,6 +48,10 @@ export type EditOp = {
       | "area"
       | "alcoholFree"
       | "companions"
+      | "startTime"
+      | "skipFood"
+      | "dietary"
+      | "accessibility"
     >
   >;
   /** One-line explanation shown to the user before/after applying. */
@@ -94,12 +102,27 @@ function referenced(text: string, stops: EditStop[]) {
     if (re.test(text))
       hits.add(Math.max(0, Math.min(stops.length - 1, at(stops.length))));
   for (const [ref, types] of categoryRefs)
-    if (ref.test(text)) stops.forEach((s, i) => fits(s, types) && hits.add(i));
+    for (const m of text.matchAll(new RegExp(ref.source, "g"))) {
+      // "The market" is Kensington Market, not every place with "shop" in its type.
+      const said = new RegExp(`\\b${m[1]}(?:e?s)?\\b`);
+      const direct = stops.flatMap((s, i) =>
+        said.test(`${s.name} ${s.category}`.toLowerCase()) ? [i] : [],
+      );
+      if (direct.length) direct.forEach((i) => hits.add(i));
+      else stops.forEach((s, i) => fits(s, types) && hits.add(i));
+    }
   // Names: "swap Bar Raval" / "not the aquarium"
   stops.forEach((s, i) => {
     const name = s.name.toLowerCase();
     const words = name.split(/\W+/).filter((w) => w.length > 4);
     if (text.includes(name) || words.some((w) => text.includes(w))) hits.add(i);
+    // Initials: "the AGO" is the Art Gallery of Ontario.
+    const initials = name
+      .split(/\s+/)
+      .filter((w) => w && !/^(of|the|and|&|de|la|at)$/.test(w))
+      .map((w) => w[0])
+      .join("");
+    if (initials.length >= 3 && new RegExp(`\\b${initials}\\b`).test(text)) hits.add(i);
     // The kind of place, as the plan shows it: "thai", "aquariums", "rooftop".
     const kinds = s.category
       .toLowerCase()
@@ -124,14 +147,15 @@ function modeAsked(text: string) {
 }
 
 const KNOWN =
-  /\b(add|remove|drop|skip|cut|swap|replace|change|switch|instead|different|new|another|more|less|cheaper|expensive|budget|free|indoors?|inside|rain|cold|walk\w*|closer|shorter|longer|earlier|later|first|last|start|end|before|after|move|keep|romantic|fun|quiet|calm|chill|lively|cozy|fancy|fancier|nice|dinner|lunch|brunch|breakfast|food|eat|drinks?|bar|coffee|dessert|ice cream|sweet|museum|gallery|park|movie|show|shop\w*|game|arcade|bowling|karaoke|sushi|pizza|tacos?|view|surprise|everything|stop|place|sober|alcohol|drink\w*|booze|bars|halal|vegetarian|vegan|kids?|kid[- ]?friendly|family)\b/;
+  /\b(add|remove|drop|skip|cut|swap|replace|change|switch|instead|different|new|another|more|less|cheaper|expensive|budget|free|indoors?|inside|rain|cold|walk\w*|closer|shorter|longer|earlier|later|first|last|start|end|before|after|move|keep|romantic|fun|quiet|calm|chill|lively|cozy|fancy|fancier|nice|dinner|lunch|brunch|breakfast|food|eat|drinks?|bar|coffee|dessert|ice cream|sweet|museum|gallery|park|movie|show|shop\w*|game|arcade|bowling|karaoke|sushi|pizza|tacos?|view|surprise|everything|stop|place|sober|alcohol|drink\w*|booze|bars|been|closed|ate|eaten|hungry|time|halal|vegetarian|vegan|kids?|kid[- ]?friendly|family)\b/;
 /** Whether an instruction has anything in it to act on. */
 function understood(text: string, stops: EditStop[]) {
   return (
     KNOWN.test(text) ||
     allVibes.some((v) => text.includes(v)) ||
     referenced(text, stops).length > 0 ||
-    /\d{1,2}(:\d{2})?\s*(am|pm)/.test(text)
+    /\d{1,2}(:\d{2})?\s*(am|pm)/.test(text) ||
+    /\$\s?\d|\b(push|shift|wheelchair|accessible|stairs|steps|stroller|mobility)\b/.test(text)
   );
 }
 
@@ -167,6 +191,16 @@ function reorder(
   const last = text.match(/\b(?:have |do |put |end with )?(?:the )?([a-z0-9 &'-]{3,40}?)\s+(?:last|at the end)\b/);
   const move = text.match(/\bmove\s+(?:the )?(.+?)\s+to\s+(?:the\s+)?(start|beginning|front|first|end|last)\b/);
   const before = text.match(/\b(?:the )?([a-z0-9 &'-]{3,40}?)\s+before\s+(?:the )?([a-z0-9 &'-]{3,40})\b/);
+  // "Start with lunch", "end with dessert".
+  const ends = text.match(/\b(start|begin|kick off|open|end|finish|wrap up|close)\s+(?:it\s+|the (?:day|night|evening)\s+)?with\s+(?:the |a |an |some )?([a-z0-9 &'-]{3,40}?)(?:,|;|\.|\band\b|\bthen\b|\bplease\b|\s*$)/);
+  if (ends && !/\b(add|swap|replace)\b/.test(text)) {
+    const i = subject(ends[2]);
+    const toStart = /start|begin|kick|open/.test(ends[1]);
+    if (i !== undefined)
+      return (toStart ? i === 0 : i === n - 1)
+        ? { order: idx, summary: `${label(i)} is already ${toStart ? "first" : "last"}.` }
+        : { order: moveTo(i, toStart ? 0 : n - 1), summary: `Putting ${label(i)} ${toStart ? "first" : "last"}; same places, new times.` };
+  }
   if (move) {
     const i = subject(move[1]);
     if (i !== undefined) {
@@ -248,7 +282,8 @@ export function interpretEdit(
   request: Pick<
     PlanRequest,
     "budget" | "mode" | "duration" | "vibes" | "area" | "indoorOnly"
-  >,
+  > &
+    Partial<Pick<PlanRequest, "startTime" | "dietary" | "accessibility">>,
 ): EditOp {
   const op = interpret(instruction, stops, request);
   // Only stops this edit actually changes are unlocked.
@@ -262,7 +297,8 @@ function interpret(
   request: Pick<
     PlanRequest,
     "budget" | "mode" | "duration" | "vibes" | "area" | "indoorOnly"
-  >,
+  > &
+    Partial<Pick<PlanRequest, "startTime" | "dietary" | "accessibility">>,
 ): EditOp {
   const text = ` ${instruction.toLowerCase().replace(/[’']/g, "'")} `;
   const n = stops.length;
@@ -357,6 +393,71 @@ function interpret(
       summary: `Fitting the plan to finish by ${finish[1]}${finish[2] ? `:${finish[2]}` : ""}${finish[3] ? ` ${finish[3].toUpperCase()}` : h >= 12 ? " PM" : " AM"}: shorter visits first, then dropping the last stop if needed.`,
     };
   }
+  // "Start an hour later", "push it back 30 minutes", "start at 7": same stops, new start.
+  const shift = text.match(
+    /\b(?:start(?:ing)?|begin|leave|head out|push (?:it|everything|the (?:whole )?plan)(?: all)?|move (?:it|everything|the (?:whole )?plan)(?: all)?|shift (?:it|everything))\s+(?:back\s+|up\s+)?(?:by\s+)?(an? hour and a half|half an hour|an? hour|\d+(?:\.\d+)?\s*(?:hours?|hrs?|h|minutes?|mins?)|a bit|a little)?\s*(later|earlier|back|forward|up)\b/,
+  );
+  const startAt = text.match(/\b(?:start|begin|leave|head out)\s+(?:at|around|from)\s+(\d{1,2})(?::(\d{2}))?\s*(am|pm)?\b|\b(?:start|begin)\s+(?:at\s+)?(noon|midday)\b/);
+  if ((shift || startAt) && request.startTime) {
+    const [h0, m0] = request.startTime.split(":").map(Number);
+    const now = h0 * 60 + m0;
+    let to = now;
+    if (startAt) {
+      if (startAt[4]) to = 12 * 60;
+      else {
+        let h = Number(startAt[1]) % 12;
+        if (startAt[3] === "pm" || (!startAt[3] && (h < 8 || (now >= 15 * 60 && h < 12)))) h += 12;
+        to = h * 60 + Number(startAt[2] ?? 0);
+      }
+    } else if (shift) {
+      const amount = shift[1] ?? "";
+      const mins = /hour and a half/.test(amount)
+        ? 90
+        : /half an hour/.test(amount)
+          ? 30
+          : /^an? hour/.test(amount)
+            ? 60
+            : /\d/.test(amount)
+              ? Math.round(parseFloat(amount) * (/h/.test(amount.replace(/^[\d.\s]+/, "")) ? 60 : 1))
+              : 30;
+      to = now + (/later|back/.test(shift[2]) ? mins : -mins);
+    }
+    to = Math.max(5 * 60, Math.min(23 * 60 + 30, Math.round(to / 5) * 5));
+    const hhmm = `${String(Math.floor(to / 60)).padStart(2, "0")}:${String(to % 60).padStart(2, "0")}`;
+    const said = `${Math.floor(to / 60) % 12 || 12}:${String(to % 60).padStart(2, "0")} ${to >= 720 ? "PM" : "AM"}`;
+    if (to === now)
+      return { kind: "noop", targets: [], action: "", patch: {}, summary: `The plan already starts at ${said}.` };
+    return {
+      kind: "reorder",
+      targets: [],
+      order: stops.map((_, i) => i),
+      action: "",
+      patch: { startTime: hhmm },
+      summary: `Starting at ${said} instead; same stops, new times.`,
+    };
+  }
+  // "More time at the market", "less time at the museum": change how long that stop is.
+  const stretch =
+    text.match(/\b(more|less|extra|longer|shorter)\s+(?:\d{2,3}\s*(?:minutes?|mins?)\s+|an? hour\s+)?(?:time\s+)?(?:at|in|for)\s+(?:the\s+)?([a-z0-9 &'-]{2,40}?)(?:,|;|\.|\band\b|\bplease\b|\s*$)/) ??
+    text.match(/\bspend\s+(more|less)\s+time\s+(?:at|in)\s+(?:the\s+)?([a-z0-9 &'-]{2,40}?)(?:,|;|\.|\band\b|\bplease\b|\s*$)/);
+  if (stretch) {
+    const i = referenced(` ${stretch[2]} `, stops)[0];
+    if (i !== undefined) {
+      const more = /more|extra|longer/.test(stretch[1]);
+      const amount = text.match(/\b(\d{2,3})\s*(?:minutes?|mins?)\b/)?.[1];
+      const minutes = (more ? 1 : -1) * (amount ? Number(amount) : /\ban? hour\b/.test(text) ? 60 : 30);
+      return {
+        kind: "reorder",
+        targets: [],
+        order: stops.map((_, k) => k),
+        stretch: { index: i, minutes },
+        action: "",
+        patch: more ? { duration: Math.min(720, request.duration + minutes) } : {},
+        summary: `${more ? "More" : "Less"} time at ${stops[i].name} (about ${Math.abs(minutes)} minutes ${more ? "more" : "less"}); the other stops move to fit.`,
+      };
+    }
+  }
+
   // "Make it longer", "go until 8pm", "fill the day": add a stop and the time for it.
   const until = text.match(/\b(?:until|till|til|to)\s+(\d{1,2})(?::(\d{2}))?\s*(am|pm)\b/);
   if (/\b(longer|extend|more time|fill (?:the|our) (?:day|evening|afternoon)|keep going)\b/.test(text) || (until && /\b(go|last|stay|make|fill|keep)\b/.test(text))) {
@@ -416,6 +517,90 @@ function interpret(
   if (mode) patch.mode = mode[1];
   if (newVibes.length)
     patch.vibes = [...new Set([...newVibes, ...request.vibes])].slice(0, 4);
+
+  // "We already ate", "not hungry": the meal goes, and no food from here on.
+  if (/\b(not hungry|already ate|already eaten|(?:we'?ve|i'?ve|we have|i have) (?:just |already )?eaten|just ate|had (?:dinner|lunch|brunch|food) already|already had (?:dinner|lunch|brunch|food)|no food|skip (?:the )?food|full already|we'?re full)\b/.test(text)) {
+    const meals = all.filter((i) => fits(stops[i], categoryRefs[0][1]));
+    // "We already had lunch, add dessert": the meal becomes the dessert.
+    const instead = text.match(/\badd\s+(?:a |an |some )?([a-z0-9 &'-]{3,40}?)(?:,|;|\.|\band\b|\bthen\b|\bplease\b|\s*$)/)?.[1]?.trim();
+    if (instead && meals.length)
+      return {
+        kind: "replace",
+        unlock: [...named],
+        targets: meals,
+        action: `They have already eaten. Replace with: ${instead}. Keep the other stops exactly.`,
+        patch,
+        summary: `Swapping ${names(meals)} for ${instead}, since you’ve eaten; the rest stays.${lockedNote}`,
+      };
+    if (!meals.length)
+      return { kind: "noop", targets: [], action: "", patch: {}, summary: "There’s no meal in this plan, so nothing changes." };
+    if (meals.length < n)
+      return {
+        kind: "remove",
+        unlock: [...named],
+        targets: meals,
+        action: "",
+        patch: { skipFood: true },
+        summary: `Dropping ${names(meals)} since you’ve eaten; everything else stays.${lockedNote}`,
+      };
+  }
+  // "Wheelchair friendly", "no stairs": swap stops listed without a step-free entrance.
+  if (/\b(wheelchair|step[- ]free|accessible|accessibility|no stairs|no steps|can'?t (?:do|climb) (?:stairs|steps)|mobility|walker|stroller|pram)\b/.test(text) && !/\b(add|remove|drop|skip)\b/.test(text)) {
+    const need = /stroller|pram/.test(text) ? "stroller access" : "wheelchair access";
+    patch.accessibility = [request.accessibility, need].filter(Boolean).join(", ").slice(0, 300);
+    const blocked = all.filter((i) => stops[i].wheelchair === false);
+    if (!blocked.length)
+      return {
+        kind: "reorder",
+        targets: [],
+        order: stops.map((_, i) => i),
+        action: "",
+        patch,
+        summary: `None of these stops is listed without a step-free entrance, so they stay. Later changes will keep to ${need}; it’s worth checking with each place before you go.`,
+      };
+    return {
+      kind: "replace",
+      unlock: [...named],
+      targets: blocked,
+      action: `Accessibility need: ${need}. Choose places with a step-free entrance, keeping the same mood.`,
+      patch,
+      summary: `Swapping ${names(blocked)}, which ${blocked.length > 1 ? "aren’t" : "isn’t"} listed as step-free; the rest stays.${lockedNote}`,
+    };
+  }
+
+  // "We're vegan", "one of us is gluten-free": the meal changes to suit them.
+  const diet = text.match(/\b(?:we'?re|i'?m|we are|i am|they'?re|they are|(?:he|she)'?s|someone'?s|someone is|one of us is|my \w+ is|we (?:eat|need)|need)\s+(?:all\s+|both\s+)?(vegan|vegetarian|veggie|gluten[- ]free|celiac|coeliac|halal|kosher|pescatarian|dairy[- ]free|nut[- ]free)\b/);
+  if (diet && !/\b(add|remove|drop|skip)\b/.test(text)) {
+    const need = diet[1].replace("veggie", "vegetarian").replace(/c(o)?eliac/, "gluten-free");
+    const meals = all.filter((i) => fits(stops[i], /restaurant|food|meal|diner|steak|sushi|pizza|ramen|bistro|bakery|dessert|ice_cream/));
+    patch.dietary = [request.dietary, need].filter(Boolean).join(", ").slice(0, 300);
+    if (!meals.length)
+      return { kind: "noop", targets: [], action: "", patch: {}, summary: "There’s no food in this plan, so nothing needs to change." };
+    return {
+      kind: "replace",
+      unlock: [...named],
+      targets: meals,
+      action: `Dietary need: ${need}. Choose places with good ${need} options, keeping the same mood.`,
+      patch,
+      summary: `Swapping ${names(meals)} for places with good ${need} options; the rest stays.${lockedNote}`,
+    };
+  }
+
+  // "No museum, add karaoke": that's a swap, not an extra stop.
+  const swapOut = text.match(/\b(?:no|not|skip|drop|remove|instead of|rather than)\b(.*?)(?:,|;|\.|\band\b|\bthen\b|\bbut\b|$)/);
+  const addWhat = text.match(/\badd\s+(?:a |an |some )?([a-z0-9 &'-]{3,40}?)(?:\s+instead)?(?:,|;|\.|\band\b|\bthen\b|\bplease\b|\s*$)/);
+  if (swapOut && addWhat) {
+    const out = free(referenced(` ${swapOut[1]} `, stops));
+    if (out.length && out.length < n)
+      return {
+        kind: "replace",
+        unlock: [...named],
+        targets: out,
+        action: `Replace with: ${addWhat[1].trim()}. Keep the other stops exactly.`,
+        patch,
+        summary: `Swapping ${names(out)} for ${addWhat[1].trim()}; the rest stays.${lockedNote}`,
+      };
+  }
 
   // 1. Removal: "drop the bar", "skip the last stop"
   if (/\b(remove|drop|skip|cut|lose|get rid of|delete)\b/.test(text)) {
@@ -480,11 +665,17 @@ function interpret(
     targets = free(referenced(replaceClause[1] || text, stops));
   // "No aquarium", "I don't like aquariums", "not feeling the bar": change that stop.
   const notThis = text.match(
-    /\b(?:no|not|don'?t (?:like|want|love|do)|do not (?:like|want)|hate|not into|not feeling|not a fan of|bored of|sick of|tired of|over)\b(.*?)(?:,|;|\.|\band\b|\bthen\b|\bbut\b|\binstead\b|\bplease\b|$)/,
+    /\b(?:no|not|don'?t (?:like|want|love|do)|do not (?:like|want)|hate|not into|not feeling|not a fan of|bored of|sick of|tired of|over|(?:already )?been to|(?:we'?ve|i'?ve|we have|i have) (?:already )?(?:been to|done|seen|visited)|already (?:did|done|saw|seen|visited|went to))\b(.*?)(?:,|;|\.|\band\b|\bthen\b|\bbut\b|\binstead\b|\bplease\b|$)/,
   );
   if (!targets.length && !keep && notThis && !/^\s*(?:change|touch|swap|replace|remove|move|drop|lose)\b/.test(notThis[1])) {
     // "No more walking" is about the walking, not the park.
     const refs = free(referenced(` ${notThis[1].replace(/\bwalk\w*/g, " ")} `, stops));
+    if (refs.length && refs.length < n) targets = refs;
+  }
+  // "The museum is closed", "Lee is booked up".
+  const shut = text.match(/\b(?:the\s+)?([a-z0-9 &'-]{2,40}?)\s+(?:is|are|was|'s|looks|seems)\s+(?:closed|shut|full|booked(?: up)?|sold out|under construction|too busy|packed)\b/);
+  if (!targets.length && !keep && shut) {
+    const refs = free(referenced(` ${shut[1]} `, stops));
     if (refs.length && refs.length < n) targets = refs;
   }
   if (!targets.length && !keep) {
@@ -528,12 +719,17 @@ function interpret(
   }
 
   // 4. Global retunes
+  const cap = text.match(/\b(?:under|below|less than|max(?:imum)?|no more than|at most|budget (?:is|of)|only (?:have|got))\s+\$?(\d{1,4})\b|\$(\d{1,4})\s*(?:max|or less|tops|each|a person|per person|pp|a head)\b/);
+  const capped = cap ? Number(cap[1] ?? cap[2]) : undefined;
+  if (capped !== undefined && capped >= request.budget && !targets.length)
+    return { kind: "noop", targets: [], action: "", patch: {}, summary: `The plan already keeps to about $${request.budget} a person.` };
   if (
+    capped !== undefined ||
     /\b(cheaper|less expensive|budget|save money|broke|cost less|too expensive|affordable|free)\b/.test(
       text,
     )
   ) {
-    patch.budget = Math.max(0, Math.round(request.budget * 0.6));
+    patch.budget = capped ?? Math.max(0, Math.round(request.budget * 0.6));
     if (!targets.length) {
       const paid = all
         .filter(

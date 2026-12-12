@@ -37,6 +37,7 @@ export function MagicEditSheet({ open, onClose, plan, busy, error, onApply }: { 
         types: s.place.types,
         priceHigh: s.place.price.high,
         travel: i ? distance(plan.stops[i - 1].place.point, s.place.point) : 0,
+        wheelchair: s.place.wheelchairAccessible,
       })),
       plan.request,
     );
