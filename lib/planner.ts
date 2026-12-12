@@ -187,7 +187,7 @@ export function validateRequest(request: PlanRequest, now = DateTime.now()) {
   if (distance(request.location.center, request.area.center) > 1)
     throw new AppError(
       "AREA_MISMATCH",
-      "The area centre must match the selected location.",
+      "That starting point isn’t in the area you picked. Pick the area again.",
     );
   let start: DateTime;
   try {
@@ -203,7 +203,7 @@ export function validateRequest(request: PlanRequest, now = DateTime.now()) {
   if (start.toMillis() <= now.toMillis())
     throw new AppError(
       "PAST_TIME",
-      "Choose a future start time in the selected area’s timezone.",
+      "That start time has passed. Pick a time later today or another day.",
     );
   if (start > now.plus({ days: 365 }))
     throw new AppError("FUTURE_TIME", "Choose a date within the next year.");
@@ -255,7 +255,7 @@ export async function schedule(
       if (++calls > 16)
         throw new AppError(
           "ROUTE_LIMIT",
-          "Too many route calculations. Try fewer stops.",
+          "That’s too many stops to route at once. Try fewer stops.",
           422,
         );
       leg = await routes.leg(
@@ -311,7 +311,7 @@ export async function schedule(
   if (!stops.length)
     throw new AppError(
       "NO_SUITABLE_PLACES",
-      "No suitable stops fit these constraints. Expand the radius, change interests, relax the budget, or choose another time.",
+      "Nothing nearby fits all of that. Try a wider area, another time, a bigger budget or fewer must-haves.",
       422,
     );
   if (req.end && previous) {
@@ -328,7 +328,7 @@ export async function schedule(
     )
       throw new AppError(
         "END_TOO_FAR",
-        "Travel to the ending point does not fit your time window.",
+        "There isn’t time to get to your end point. Pick a closer end point or give it more time.",
         422,
       );
     legs.push(leg);
@@ -538,7 +538,7 @@ export class Planner {
     if (!candidates.length)
       throw new AppError(
         "NO_SUITABLE_PLACES",
-        "No suitable destinations were found inside your area. Expand the radius, change interests, or relax the budget.",
+        "Nothing nearby fits all of that. Try a wider area, other interests or a bigger budget.",
         422,
       );
     // Hydrate a bounded shortlist before AI selection, so hours and cost are provider data.
@@ -579,7 +579,7 @@ export class Planner {
     if (!candidates.length)
       throw new AppError(
         "NO_SUITABLE_PLACES",
-        "These places have no verifiable prices within your hard budget. Try browsing or outdoor interests, or use an estimated budget.",
+        "We couldn’t confirm enough free places for that. Try a park or a walk, or allow a small budget.",
         422,
       );
     let selection: Selection | undefined;
@@ -600,21 +600,21 @@ export class Planner {
       if (!parsed.success)
         throw new AppError(
           "INVALID_AI_OUTPUT",
-          "The planner returned invalid stop data. Try generating again.",
+          "The plan came back incomplete. Try again.",
           502,
         );
       selection = parsed.data;
       if (!previous && selection.stops.length > 6)
         throw new AppError(
           "INVALID_AI_OUTPUT",
-          "The planner returned too many destinations for a new outing.",
+          "The plan came back with too many stops. Try again.",
           502,
         );
       const ids = new Set(candidates.map((p) => p.id));
       if (selection.stops.some((s) => !ids.has(s.placeId)))
         throw new AppError(
           "INVALID_AI_OUTPUT",
-          "The AI selected an unknown place ID.",
+          "The plan picked a place we couldn’t find. Try again.",
           502,
         );
       for (const lock of locked) {
@@ -763,7 +763,7 @@ export class Planner {
     }
     throw new AppError(
       "PLANNING_FAILED",
-      "Could not build a valid outing. Try adjusting constraints.",
+      "We couldn’t make that plan work. Try another time, area or ask.",
       422,
     );
   }

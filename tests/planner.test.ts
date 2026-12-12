@@ -115,10 +115,10 @@ describe("Local times, prices and hours", () => {
   it("rejects past outings and mismatched area centres", () => {
     const r = request();
     r.date = "2020-01-01";
-    expect(() => validateRequest(r)).toThrow("future start");
+    expect(() => validateRequest(r)).toThrow("start time has passed");
     const r2 = request();
     r2.area.center = { lat: 0, lng: 0 };
-    expect(() => validateRequest(r2)).toThrow("centre");
+    expect(() => validateRequest(r2)).toThrow("isn’t in the area");
   });
   it("keeps unknown costs separate from the known range", () => {
     const p = fixturePlaces(request());
@@ -206,7 +206,7 @@ describe("Planner and editor", () => {
       new Planner(new FixturePlaces(r), routes, new FixtureAI(), true).generate(
         r,
       ),
-    ).rejects.toThrow("No suitable destinations");
+    ).rejects.toThrow("Nothing nearby fits");
   });
   it("recomputes after removal, reorder and visit edits", async () => {
     const s = spec();
@@ -256,7 +256,7 @@ describe("Planner and editor", () => {
     };
     await expect(
       new Planner(new FixturePlaces(r), routes, ai).generate(r),
-    ).rejects.toThrow("unknown place ID");
+    ).rejects.toThrow("couldn’t find");
     expect(Selection.safeParse({ stops: [{ minutes: -10 }] }).success).toBe(
       false,
     );

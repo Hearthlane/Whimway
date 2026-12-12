@@ -8,7 +8,7 @@ export async function supabase() {
   if (!url || !key)
     throw new AppError(
       "PERSISTENCE_DISABLED",
-      "Cloud saving and sharing need Supabase configuration. You can still save plans on this device.",
+      "Saving to your account isn’t available right now. Your plans are still saved on this device.",
       503,
     );
   // Native app: the user's Supabase access token arrives as a bearer token.
@@ -91,7 +91,10 @@ export function serviceClient() {
  */
 export async function serviceDb() {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL ?? process.env.SUPABASE_URL;
-  const key = process.env.SUPABASE_SERVICE_ROLE_KEY ?? process.env.SUPABASE_SECRET_KEY;
+  const key =
+    process.env.SUPABASE_SERVICE_ROLE_KEY ?? process.env.SUPABASE_SECRET_KEY;
   if (!url || !key) return supabase();
-  return createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
+  return createClient(url, key, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
 }

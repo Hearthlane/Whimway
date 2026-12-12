@@ -23,7 +23,12 @@ import {
   mapTile,
 } from "@/lib/providers/google";
 import { fixtureLocations } from "@/lib/providers/fixtures";
-import { currentUser, requireUser, serviceDb, supabase } from "@/lib/server/supabase";
+import {
+  currentUser,
+  requireUser,
+  serviceDb,
+  supabase,
+} from "@/lib/server/supabase";
 import {
   body,
   networkId,
@@ -303,7 +308,7 @@ async function handleGET(request: Request, ctx: Context) {
       if (error)
         throw new AppError(
           "DATABASE_ERROR",
-          "Could not load saved plans. Check the Supabase migration.",
+          "Couldn’t load your saved plans. Try again in a moment.",
           503,
         );
       return ok(data);
@@ -419,7 +424,7 @@ async function handleGET(request: Request, ctx: Context) {
       if (error)
         throw new AppError(
           "DATABASE_ERROR",
-          "Could not load your taste profile.",
+          "Couldn’t load your taste profile. Try again in a moment.",
           503,
         );
       const taste = TasteProfile.safeParse(data?.preferences?.taste ?? null);
@@ -435,7 +440,7 @@ async function handleGET(request: Request, ctx: Context) {
       if (error)
         throw new AppError(
           "DATABASE_ERROR",
-          "Could not load preferences.",
+          "Couldn’t load your preferences. Try again in a moment.",
           503,
         );
       return ok(data?.preferences ?? {});
@@ -765,7 +770,7 @@ async function handlePOST(request: Request, ctx: Context) {
       if (error)
         throw new AppError(
           "SAVE_FAILED",
-          "Could not save feedback to your account. It is kept on this device.",
+          "Couldn’t save that to your account. It’s kept on this device.",
           503,
         );
       return ok({ stored: "account" });
@@ -815,7 +820,8 @@ async function handlePOST(request: Request, ctx: Context) {
             data.request,
             group,
             data.limit,
-            data.openFor ?? (cuisines.includes(group) || group.key === "sweet" ? 90 : 120),
+            data.openFor ??
+              (cuisines.includes(group) || group.key === "sweet" ? 90 : 120),
             // A meal on a long outing happens at lunch or dinner, not necessarily at the start.
             cuisines.includes(group) && !["brunch", "sweet"].includes(group.key)
               ? mealTime(data.request.startTime, data.request.duration)
@@ -845,7 +851,7 @@ async function handlePOST(request: Request, ctx: Context) {
       if (spec.demo)
         throw new AppError(
           "FIXTURE_ONLY",
-          "Fixture plans can be saved locally, but not published to cloud storage.",
+          "Sample plans stay on this device and can’t be saved to your account.",
         );
       const { db, user } = await requireUser();
       const { error } = await db.from("plans").upsert({
@@ -889,7 +895,7 @@ async function handlePOST(request: Request, ctx: Context) {
       if (err)
         throw new AppError(
           "SHARE_FAILED",
-          "Sharing failed. Check your Supabase setup.",
+          "Sharing didn’t work. Try again in a moment.",
           503,
         );
       telemetry("plan_shared");
@@ -907,7 +913,7 @@ async function handlePOST(request: Request, ctx: Context) {
       if (error)
         throw new AppError(
           "AUTH_FAILED",
-          "Could not send your sign-in email. Check authentication settings.",
+          "Couldn’t send your sign-in email. Check the address and try again.",
           502,
         );
       return ok({ sent: true });
@@ -933,7 +939,7 @@ async function handlePOST(request: Request, ctx: Context) {
       if (error)
         throw new AppError(
           "SAVE_FAILED",
-          "Could not sync your taste profile.",
+          "Couldn’t sync your taste profile. It’s still on this device.",
           503,
         );
       return ok({ saved: true });
@@ -1006,7 +1012,7 @@ export async function DELETE(request: Request, ctx: Context) {
       if (error)
         throw new AppError(
           "DELETE_FAILED",
-          "Could not delete preferences.",
+          "Couldn’t delete your preferences. Try again in a moment.",
           503,
         );
       return ok({ deleted: true });
@@ -1016,7 +1022,7 @@ export async function DELETE(request: Request, ctx: Context) {
       if (error)
         throw new AppError(
           "DELETE_FAILED",
-          "Could not delete your account.",
+          "Couldn’t delete your account. Try again in a moment.",
           503,
         );
       await db.auth.signOut();
