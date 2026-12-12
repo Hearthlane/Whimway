@@ -10,6 +10,8 @@ import { color, font, radius, space } from "@/ui/theme";
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 const RESEND_AFTER = 30;
+// Supabase sends 6-digit codes unless the project sets another length (6 to 10).
+const CODE_LENGTH = Math.min(10, Math.max(6, Number(process.env.EXPO_PUBLIC_OTP_LENGTH) || 6));
 
 export type SignedIn = { email: string; restored: boolean; plans: number };
 
@@ -63,7 +65,7 @@ export function SignIn({ onSignedIn, cta = "Email me a code", compact }: { onSig
   };
 
   const verify = async (token = code) => {
-    if (verifying.current || token.trim().length < 6) return;
+    if (verifying.current || token.trim().length < CODE_LENGTH) return;
     verifying.current = true;
     setBusy(true);
     setError("");
@@ -115,28 +117,28 @@ export function SignIn({ onSignedIn, cta = "Email me a code", compact }: { onSig
       ) : (
         <Animated.View key="code" entering={FadeIn.duration(200)} style={{ gap: space.sm }}>
           <T v="smallStrong" nativeID="signin-code-label">
-            Enter the 6-digit code sent to {email.trim()}
+            Enter the {CODE_LENGTH}-digit code we emailed to {email.trim()}
           </T>
           <TextInput
             testID="signin-code"
             accessibilityLabelledBy="signin-code-label"
             value={code}
             onChangeText={(v) => {
-              const digits = v.replace(/\D/g, "").slice(0, 10);
+              const digits = v.replace(/\D/g, "").slice(0, CODE_LENGTH);
               setCode(digits);
               if (error) setError("");
-              if (digits.length === 6) void verify(digits);
+              if (digits.length === CODE_LENGTH) void verify(digits);
             }}
             keyboardType="number-pad"
             autoComplete="one-time-code"
             textContentType="oneTimeCode"
             autoFocus
-            placeholder="123456"
+            placeholder={"0".repeat(CODE_LENGTH)}
             placeholderTextColor={color.faint}
             style={[s.input, s.code]}
-            maxLength={10}
+            maxLength={CODE_LENGTH}
           />
-          <Button testID="signin-verify" label="Sign in" busy={busy} disabled={code.length < 6} onPress={() => verify()} />
+          <Button testID="signin-verify" label="Sign in" busy={busy} disabled={code.length < CODE_LENGTH} onPress={() => verify()} />
           <View style={s.links}>
             <Press accessibilityRole="button" onPress={() => (setStage("email"), setError(""))} hitSlop={8}>
               <T v="smallStrong" tone={color.coralText}>

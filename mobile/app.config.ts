@@ -72,4 +72,14 @@ if (process.env.GOOGLE_MAPS_ANDROID_KEY)
     config: { googleMaps: { apiKey: process.env.GOOGLE_MAPS_ANDROID_KEY } },
   };
 
+// A store build with the placeholder website would ship broken share links and a privacy
+// policy that doesn't open, which App Review rejects. Stop the build instead.
+if (
+  process.env.EAS_BUILD_PROFILE === "production" &&
+  /REPLACE/i.test(process.env.EXPO_PUBLIC_SHARE_ORIGIN ?? "")
+)
+  throw new Error(
+    "Set EXPO_PUBLIC_SHARE_ORIGIN in eas.json to the Whimway website address before a production build.",
+  );
+
 export default config;
