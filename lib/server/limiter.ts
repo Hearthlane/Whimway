@@ -3,7 +3,8 @@ const buckets = new Map<string, { n: number; expires: number }>();
 export async function counter(key: string, seconds: number) {
   // Vercel's Redis (Upstash) integration may name these KV_REST_API_URL / KV_REST_API_TOKEN.
   const url = process.env.UPSTASH_REDIS_REST_URL ?? process.env.KV_REST_API_URL,
-    token = process.env.UPSTASH_REDIS_REST_TOKEN ?? process.env.KV_REST_API_TOKEN;
+    token =
+      process.env.UPSTASH_REDIS_REST_TOKEN ?? process.env.KV_REST_API_TOKEN;
   // On Supabase Edge Functions (no Redis), count in the project's database instead.
   const dbUrl = process.env.SUPABASE_URL,
     serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
@@ -17,7 +18,10 @@ export async function counter(key: string, seconds: number) {
           Authorization: `Bearer ${serviceKey}`,
           "Content-Type": "application/json",
         },
-        body: JSON.stringify({ p_key: `whimway:${key}`.slice(0, 200), p_seconds: seconds }),
+        body: JSON.stringify({
+          p_key: `whimway:${key}`.slice(0, 200),
+          p_seconds: seconds,
+        }),
       });
       if (!r.ok) throw new Error("Limiter RPC failed");
       const n = await r.json();
@@ -26,17 +30,20 @@ export async function counter(key: string, seconds: number) {
     } catch {
       throw new AppError(
         "LIMITER_UNAVAILABLE",
-        "Usage protection is temporarily unavailable. Please try later.",
+        "Planning is paused for a moment. Try again in a few minutes.",
         503,
       );
     }
   }
   if (!url || !token) {
     // WHIMWAY_LIMITER=memory is for local testing of a production build only.
-    if (process.env.NODE_ENV === "production" && process.env.WHIMWAY_LIMITER !== "memory")
+    if (
+      process.env.NODE_ENV === "production" &&
+      process.env.WHIMWAY_LIMITER !== "memory"
+    )
       throw new AppError(
         "LIMITER_NOT_CONFIGURED",
-        "Planning is temporarily unavailable because production usage protection is not configured.",
+        "Planning is paused for a moment. Try again in a few minutes.",
         503,
       );
     const now = Date.now(),
@@ -74,7 +81,7 @@ export async function counter(key: string, seconds: number) {
   } catch {
     throw new AppError(
       "LIMITER_UNAVAILABLE",
-      "Usage protection is temporarily unavailable. Please try later.",
+      "Planning is paused for a moment. Try again in a few minutes.",
       503,
     );
   }

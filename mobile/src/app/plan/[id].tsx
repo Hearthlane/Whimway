@@ -41,6 +41,9 @@ const friendly: Record<string, string> = {
   ANCHOR_CLOSED: "That place is closed then",
   TIMEOUT: "That took too long",
   PROVIDER_DAILY_LIMIT: "Live place details are paused for today",
+  END_TOO_FAR: "Your end point is too far",
+  LIMITER_UNAVAILABLE: "Planning is paused for a moment",
+  LIMITER_NOT_CONFIGURED: "Planning is paused for a moment",
 };
 // Errors that trying again right now can't fix.
 const final = new Set(["PROVIDER_DAILY_LIMIT", "GLOBAL_LIMIT", "RATE_LIMIT", "PAST_TIME"]);

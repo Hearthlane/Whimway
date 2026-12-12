@@ -187,9 +187,9 @@ describe("Provider integrations", () => {
     vi.stubEnv("NODE_ENV", "production");
     vi.stubEnv("UPSTASH_REDIS_REST_URL", "");
     vi.stubEnv("UPSTASH_REDIS_REST_TOKEN", "");
-    await expect(counter("test", 60)).rejects.toThrow(
-      "production usage protection",
-    );
+    await expect(counter("test", 60)).rejects.toMatchObject({
+      code: "LIMITER_NOT_CONFIGURED",
+    });
   });
   it("blocks test fixtures in production even if configured", () => {
     vi.stubEnv("NODE_ENV", "production");
