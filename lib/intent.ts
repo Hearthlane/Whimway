@@ -41,6 +41,8 @@ export type Draft = {
   pace?: PlanRequest["pace"];
   /** Said it should cost nothing ("free things to do"): a hard limit, not a mood. */
   free?: boolean;
+  /** "Not food", "we already ate": plan no meal stops. */
+  skipFood?: boolean;
   /** Said they don't drink or don't want bars ("sober", "no bars", "halal"). */
   alcoholFree?: boolean;
   /** Food needs stated in the words ("vegetarian", "halal"), passed to the planner. */
@@ -117,7 +119,7 @@ const vibeWords: [Vibe, RegExp][] = [
 const interestWords: [Interest, RegExp][] = [
   [
     "Food & drinks",
-    /\b(dinner|lunch|brunch|breakfast|food|foodie|eat|eats|caf[eé]s?|coffee|dessert|ice cream|drinks?|cocktails?|restaurant|bakery|bakeries|pastry|pastries|croissants?|donuts?|doughnuts?|baked goods|bite)(?![a-z])/,
+    /\b(dinner|lunch|brunch|breakfast|food|foodie|eat|eats|caf[eé]s?|coffee|dessert|ice cream|drinks?|cocktails?|restaurant|bakery|bakeries|pastry|pastries|croissants?|donuts?|doughnuts?|baked goods|hot chocolate|hot cocoa|bite)(?![a-z])/,
   ],
   [
     "Shopping",
@@ -129,7 +131,7 @@ const interestWords: [Interest, RegExp][] = [
   ],
   [
     "Outdoors",
-    /\b(outdoor\w*|park|nature|hike|hiking|trail|waterfront|beach|picnic|garden|sunset|a (?:long |nice |little |short |good )?walk|go for a walk|stroll\w*|walk around|views?|scenic|lookouts?|skyline|dogs?|puppy|puppies|pups?)(?![a-z])/,
+    /\b(outdoor\w*|park|nature|hike|hiking|trail|waterfront|beach|picnic|garden|sunset|a (?:long |nice |little |short |good )?walk|go for a walk|stroll\w*|walk around|views?|scenic|lookouts?|skyline|dogs?|puppy|puppies|pups?|(?:christmas|holiday|festive) lights|light (?:show|festival)|christmas market|holiday market|winter village|skating rink|outdoor skating)(?![a-z])/,
   ],
   [
     "Arts & culture",
@@ -302,12 +304,24 @@ export function interpret(input: string, now: DateTime): Draft {
     draft.companions = "family";
     draft.participants ??= 2;
   }
-  if (kids && draft.companions === "family" && !group)
+  // "2 adults and 3 kids": everyone counts.
+  const adultsSaid = text.match(new RegExp(`\\b${NUM}\\s+adults?\\b`));
+  if (kids && adultsSaid)
+    draft.participants = Math.min(20, num(adultsSaid[1]) + num(kids[1]));
+  else if (kids && draft.companions === "family" && !group)
     draft.participants = Math.min(
       20,
       num(kids[1]) +
         (/\b(wife|husband|partner|daughter|son|spouse)\b/.test(text) ? 2 : 1),
     );
+
+  // No meals: "not food", "we already ate".
+  if (
+    /\b(?:not|no|without|skip(?: the)?) (?:food|eating|meals?|restaurants?)\b|\balready (?:ate|eaten|had (?:dinner|lunch|food))\b|\b(?:we|i)(?:'ve| have) (?:already )?eaten\b|\bnot hungry\b|\bnothing to eat\b|\bafter (?:dinner|we eat)\b/.test(
+      text,
+    )
+  )
+    draft.skipFood = true;
 
   // Occasion
   if (/\bbirthday|bday\b/.test(text)) draft.occasion = "birthday";
@@ -449,7 +463,11 @@ export function interpret(input: string, now: DateTime): Draft {
   else if (/\blate (breakfast|morning)\b/.test(text)) partOfDay = "brunch";
   else if (/\b(late night|after dark|midnight|late)\b/.test(text))
     partOfDay = "late";
-  else if (/\b(night|evening|dinner|sunset)\b/.test(text))
+  else if (
+    /\b(night|evening|dinner|sunset|(?:christmas|holiday|festive) lights|light (?:show|festival))\b/.test(
+      text,
+    )
+  )
     partOfDay ??= "evening";
   else if (/\bbrunch\b/.test(text)) partOfDay = "brunch";
   else if (/\b(afternoon|lunch)\b/.test(text)) partOfDay = "afternoon";
@@ -490,8 +508,11 @@ export function interpret(input: string, now: DateTime): Draft {
         minute: partOfDay === "evening" || partOfDay === "afterWork" ? 30 : 0,
       });
     // A named future day with no time ("Saturday") starts around noon; today starts soon.
+    // A date on a named day ("date idea for Friday") is an evening.
     else if (day && !day.hasSame(local, "day"))
-      start = start.set({ hour: 12, minute: 0 });
+      start = /\b(date|date night|date idea|romantic)\b/.test(text)
+        ? start.set({ hour: 18, minute: 30 })
+        : start.set({ hour: 12, minute: 0 });
     else if (/\b(right now|now|asap|immediately)\b/.test(text) && !clock)
       start = roundUp(local.plus({ minutes: 10 }), 15);
     else start = roundUp(local.plus({ minutes: 45 }));
@@ -535,7 +556,7 @@ export function interpret(input: string, now: DateTime): Draft {
   // How long
   const minutesSaid = text.match(/\b(\d{2,3})\s*-?\s*(?:minutes?|mins?)\b/);
   const hours = text.match(
-    new RegExp(`\\b${NUM}\\s*(?:-|to)?\\s*(?:\\d\\s*)?(?:hours?|hrs?)\\b`),
+    new RegExp(`\\b${NUM}(?:\\s*(?:-|to)\\s*\\d{1,2})?\\s*(?:hours?|hrs?)\\b`),
   );
   // "An hour and a half", "2 and a half hours", "1.5 hours": read before the whole-hour
   // match, which would otherwise take "1.5 hours" as five.
@@ -807,9 +828,16 @@ export function buildRequest(
       .filter(Boolean)
       .join(" ")
       .slice(0, 1500),
-    interests: interests.length
-      ? [...new Set(interests)].slice(0, 10)
-      : (["Surprise me"] as Interest[]),
+    interests: (() => {
+      // A plan with no meals doesn't lead with food.
+      const kept = draft.skipFood
+        ? interests.filter((i) => i !== "Food & drinks")
+        : interests;
+      return kept.length
+        ? [...new Set(kept)].slice(0, 10)
+        : (["Surprise me"] as Interest[]);
+    })(),
+    skipFood: draft.skipFood ?? false,
     // A usual "romantic" mood belongs to dates; it isn't carried into a family or friends outing.
     vibes: (draft.vibes.length
       ? draft.vibes

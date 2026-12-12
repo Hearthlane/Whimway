@@ -97,3 +97,40 @@ describe("round 12: named interests and day outings", () => {
     ).toBeLessThan(15);
   });
 });
+
+describe("round 13: lengths, headcounts, no-food and seasonal asks", () => {
+  it("reads 'a 2 hour lunch break' as two hours", () => {
+    expect(parseIntent("a 2 hour lunch break near bay street").duration).toBe(
+      120,
+    );
+  });
+  it("still reads '2-3 hours' from its first number", () => {
+    expect(parseIntent("2-3 hours this afternoon").duration).toBe(120);
+  });
+  it("counts 2 adults and 3 kids as five", () => {
+    expect(
+      parseIntent("2 adults and 3 kids, saturday morning, under $100 total")
+        .participants,
+    ).toBe(5);
+  });
+  it("plans no meals for 'not food'", () => {
+    const r = plan("something to do tonight that's not food");
+    expect(r.skipFood).toBe(true);
+    expect(r.interests).not.toContain("Food & drinks");
+  });
+  it("plans no meals when they already ate", () => {
+    expect(plan("we already ate, something fun nearby").skipFood).toBe(true);
+  });
+  it("starts a date on a named day in the evening", () => {
+    expect(
+      parseIntent("date idea for this friday, she's vegetarian").startTime,
+    ).toBe("18:30");
+  });
+  it("reads christmas lights and hot chocolate as an evening outdoors with a drink", () => {
+    const d = parseIntent("christmas lights and hot chocolate");
+    expect(d.interests).toEqual(
+      expect.arrayContaining(["Outdoors", "Food & drinks"]),
+    );
+    expect(Number(d.startTime!.slice(0, 2))).toBeGreaterThanOrEqual(17);
+  });
+});
