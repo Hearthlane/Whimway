@@ -78,3 +78,22 @@ describe("round 10: a pastry counts as food", () => {
     ).toContain("Food & drinks");
   });
 });
+
+describe("round 12: named interests and day outings", () => {
+  it("reads anime as a shopping interest", () => {
+    expect(
+      parseIntent("teen-friendly saturday, they're 15 and into anime")
+        .interests,
+    ).toContain("Shopping");
+  });
+  it("plans a spa day in the daytime", () => {
+    expect(
+      Number(
+        parseIntent("spa day vibes on saturday, relaxing").startTime!.slice(
+          0,
+          2,
+        ),
+      ),
+    ).toBeLessThan(15);
+  });
+});

@@ -119,7 +119,10 @@ const interestWords: [Interest, RegExp][] = [
     "Food & drinks",
     /\b(dinner|lunch|brunch|breakfast|food|foodie|eat|eats|caf[eé]s?|coffee|dessert|ice cream|drinks?|cocktails?|restaurant|bakery|bakeries|pastry|pastries|croissants?|donuts?|doughnuts?|baked goods|bite)(?![a-z])/,
   ],
-  ["Shopping", /\b(shop\w*|thrift\w*|market|boutique|vintage|mall)(?![a-z])/],
+  [
+    "Shopping",
+    /\b(shop\w*|thrift\w*|market|boutique|vintage|mall|anime|manga|comics?|comic books?|cosplay|k-?pop|record (?:stores?|shops?)|vinyl)(?![a-z])/,
+  ],
   [
     "Interactive fun",
     /\b(games?|arcade|bowling|mini[- ]?golf|karaoke|escape room|axe throwing|activity|activities|adventur\w*|playful|fun|active|climbing|bouldering|skating|trampolines?|go[- ]?karts?|karting|laser tag)(?![a-z])/,
@@ -455,7 +458,7 @@ export function interpret(input: string, now: DateTime): Draft {
   else if (/\b(morning|breakfast)\b/.test(text)) partOfDay = "morning";
   else if (/\bafter (work|school|class)\b/.test(text)) partOfDay = "afterWork";
   else if (
-    /\b(family day|day out|daytime|during the day|day with|beach day|museum day)\b/.test(
+    /\b(family day|day out|daytime|during the day|day with|beach day|museum day|spa day|park day|zoo day|shopping day|picnic day)\b/.test(
       text,
     )
   )
