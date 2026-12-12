@@ -4,6 +4,7 @@ import {
   defaultArea,
   defaultRadius,
   findArea,
+  findMidpoint,
   toLocation,
   type Area,
 } from "./areas";
@@ -258,7 +259,7 @@ export function interpret(input: string, now: DateTime): Draft {
     draft.participants = 1;
   }
   if (
-    /\b(roommates?|room mates?|coworkers?|co-workers?|colleagues?|buddy|bestie|best friend|teammates?|my team|our team|the team|work team|team (?:outing|building|lunch|dinner|event|social)|work (?:outing|event|party|friends|crew|social))\b/.test(
+    /\b(roommates?|room mates?|coworkers?|co-workers?|colleagues?|buddy|bestie|best friend|(?:my|a|one) (?:friend|mate|pal)|(?:my|a) close friend|teammates?|my team|our team|the team|work team|team (?:outing|building|lunch|dinner|event|social)|work (?:outing|event|party|friends|crew|social))\b/.test(
       text,
     ) &&
     !draft.companions
@@ -706,7 +707,7 @@ export function interpret(input: string, now: DateTime): Draft {
   if (draft.indoorOnly)
     draft.interests = draft.interests.filter((i) => i !== "Outdoors");
 
-  draft.area = findArea(text);
+  draft.area = findMidpoint(text) ?? findArea(text);
   return draft;
 }
 
