@@ -18,7 +18,7 @@ Supabase dashboard → project **Whimway** → **Edge Functions → Secrets** �
 | `GOOGLE_MAPS_SERVER_KEY` | your Google Maps server key (Places API (New), Routes API, Geocoding API) |
 | `ANTHROPIC_API_KEY` | your Anthropic key |
 
-Optional: `DAILY_GUEST_GENERATIONS` (plans per person per day, default 40), and `APP_ORIGIN` if
+Optional: `DAILY_GUEST_GENERATIONS` (plans per person per day, default 10; signed-in people get 20), and `APP_ORIGIN` if
 your Cloudflare address is not `https://whimway.pages.dev`.
 
 ## 2. Let GitHub deploy the API

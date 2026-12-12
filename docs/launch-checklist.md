@@ -41,9 +41,8 @@ already done and what still needs an account in your name. Last updated December
 
 ## Worth deciding before review
 
-- **Daily plan limit for guests.** People who aren't signed in can make 3 plans a day
-  (`DAILY_GUEST_GENERATIONS`), and signed-in people 12. An App Store reviewer who tries more
-  than 3 without signing in will see "You've planned a lot today". Raising it costs a little
-  more Claude and Google credit per person.
+- **Daily plan limit.** People who aren't signed in can make 10 plans a day
+  (`DAILY_GUEST_GENERATIONS`), and signed-in people 20 (`DAILY_MEMBER_GENERATIONS`), so an
+  App Store reviewer can test freely. Lower them if spend gets high.
 - **Whole-site daily ceilings.** `GLOBAL_DAILY_PROVIDER_LIMIT` (300 plans) and
   `GLOBAL_DAILY_PROVIDER_REQUEST_LIMIT` (1000 place lookups) cap your daily spend.
