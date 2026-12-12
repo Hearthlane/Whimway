@@ -856,7 +856,7 @@ export class Planner {
       return { plan, op, changed: [] };
     }
     if (op.kind === "reorder") {
-      if (!op.mealAt && op.order?.every((v, i) => v === i))
+      if (!op.mealAt && !op.patch?.mode && op.order?.every((v, i) => v === i))
         throw new AppError(
           "NOTHING_TO_CHANGE",
           op.summary || "That’s already the order.",
@@ -886,6 +886,8 @@ export class Planner {
       }
       plan = await this.edit({
         ...spec,
+        // "We'll drive" arrives here as the same order with a new travel mode.
+        request: op.patch?.mode ? { ...spec.request, mode: op.patch.mode } : spec.request,
         stops: order.map((i) => spec.stops[i]),
       });
       return { plan, op, changed: [] };

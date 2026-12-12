@@ -296,6 +296,14 @@ describe("GTA demo planning end-to-end", () => {
     for (let i = 1; i < plan.stops.length; i++)
       expect(plan.stops[i].arrival >= plan.stops[i - 1].departure).toBe(true);
   });
+  it("magic edit 'we'll drive' keeps every stop and retimes the trips for driving", async () => {
+    const r = make("romantic dinner night with my partner downtown");
+    const plan = await planner(r).generate(r);
+    const { plan: edited, op } = await planner(r).magicEdit(plan, "We'll drive");
+    expect(op.patch).toEqual({ mode: "DRIVE" });
+    expect(edited.request.mode).toBe("DRIVE");
+    expect(edited.stops.map((s) => s.placeId)).toEqual(plan.stops.map((s) => s.placeId));
+  });
   it("magic edit replaces only the targeted stop and keeps the rest verbatim", async () => {
     const r = make("romantic dinner night with my partner downtown");
     const p = planner(r);
